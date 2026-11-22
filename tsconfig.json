@@ -1,0 +1,13 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/emu-core" },
+    { "path": "packages/asm-kit" },
+    { "path": "packages/arch-x86" },
+    { "path": "packages/arch-6502" },
+    { "path": "packages/devices" },
+    { "path": "packages/machine-pc" },
+    { "path": "packages/workers" },
+    { "path": "apps/web" }
+  ]
+}

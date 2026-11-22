@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - apps/*
+allowBuilds:
+  esbuild: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - "@tanstack/react-virtual@3.14.27"
+  - "@tanstack/virtual-core@3.19.12"

@@ -1,0 +1,14 @@
+{
+  "name": "@webemu/machine-pc",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@webemu/arch-x86": "workspace:*",
+    "@webemu/devices": "workspace:*",
+    "@webemu/emu-core": "workspace:*"
+  }
+}

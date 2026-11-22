@@ -1,0 +1,13 @@
+{
+  "name": "@webemu/arch-6502",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@webemu/asm-kit": "workspace:*",
+    "@webemu/emu-core": "workspace:*"
+  }
+}

@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>webemu — implementation plan</title>
+<style>
+:root{
+  --bg:#000;--fg:#fff;--mut:#9a9a9a;--line:#262626;--card:#0b0b0b;
+  --c:#4dd0e1;--g:#69f0ae;--y:#ffd54f;--r:#ff6e6e;--m:#ea80fc;--b:#82b1ff;--o:#ffab40;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--fg);margin:0}
+body{font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 16px 80px}
+main{max-width:1100px;margin:0 auto}
+h1{font-size:30px;margin:36px 0 4px;letter-spacing:-.5px}
+h2{font-size:21px;margin:48px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h2 .n{color:var(--c);font-family:ui-monospace,monospace;margin-right:8px}
+h3{font-size:16px;margin:22px 0 8px;color:var(--b)}
+p{margin:8px 0}
+a{color:var(--c)}
+code,pre,.mono{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-size:13px}
+code{background:#141414;padding:1px 5px;border-radius:4px;color:#e0e0e0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;line-height:1.45}
+pre .k{color:var(--m)} pre .t{color:var(--c)} pre .c{color:#6a6a6a} pre .s{color:var(--g)}
+.sub{color:var(--mut);margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.cc{color:var(--c)}.cg{color:var(--g)}.cy{color:var(--y)}.cr{color:var(--r)}.cm{color:var(--m)}.cb{color:var(--b)}.co{color:var(--o)}.cmut{color:var(--mut)}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.tw{overflow-x:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:760px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h4{margin:0 0 6px;font-size:14px}
+.card ul{margin:4px 0;padding-left:18px}
+.callout{border-left:3px solid var(--y);background:#14110a;padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.callout.info{border-color:var(--c);background:#081315}
+.callout.bad{border-color:var(--r);background:#170a0a}
+.phase{border:1px solid var(--line);border-radius:10px;margin:14px 0;overflow:hidden}
+.phase>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;background:#0d0d0d;border-bottom:1px solid var(--line)}
+.phase>header b{font-size:16px}
+.phase>div{padding:6px 14px 12px}
+.phase ul{padding-left:18px;margin:6px 0}
+.phase li{margin:3px 0}
+.acc{color:var(--g)}
+.dep{color:var(--o)}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:6px 0 2px}
+.bar span{display:block}
+/* UI mock */
+.mock{display:grid;gap:4px;font-family:ui-monospace,monospace;font-size:11px;grid-template-columns:1.3fr 1fr 0.9fr;grid-template-rows:auto 150px 120px 110px}
+.mock div{border:1px solid #333;border-radius:4px;padding:5px 7px;background:#080808;overflow:hidden}
+.mock .tb{grid-column:1/4;color:var(--y)}
+.mock .ed{grid-row:2/4;color:var(--g)}
+.mock .da{color:var(--c)}
+.mock .rg{grid-row:2/3;color:var(--m)}
+.mock .mm{grid-column:2/3;color:var(--b)}
+.mock .st{color:var(--o)}
+.mock .bt{grid-column:1/4;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;border:none;padding:0;background:none}
+.mock .bt div{color:var(--fg)}
+@media (max-width:760px){.mock{grid-template-columns:1fr;grid-template-rows:none}.mock>div{grid-column:auto!important;grid-row:auto!important}.mock .bt{grid-template-columns:1fr 1fr}}
+.arch{display:grid;grid-template-columns:1fr 60px 1fr;gap:0;align-items:stretch;margin:10px 0}
+.arch .col{display:flex;flex-direction:column;gap:8px}
+.arch .box{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card)}
+.arch .lbl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+.arch .mid{display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;writing-mode:vertical-rl}
+@media (max-width:760px){.arch{grid-template-columns:1fr}.arch .mid{writing-mode:horizontal-tb;padding:6px}}
+.toc{columns:2;font-size:14px}
+.toc a{color:var(--fg);text-decoration:none}
+.toc a:hover{color:var(--c)}
+@media (max-width:760px){.toc{columns:1}}
+.k-yes{color:var(--g)}.k-later{color:var(--y)}.k-no{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>webemu — browser CPU emulator IDE</h1>
+<div class="sub">Implementation spec · emu8086-style IDE in the browser, multi-architecture from day one · 2026-11-22</div>
+<div class="chips">
+  <span class="chip cg">100% client-side</span>
+  <span class="chip cc">TypeScript core + Web Worker</span>
+  <span class="chip cm">Arch plugin system</span>
+  <span class="chip cy">First arch: Intel 8086</span>
+  <span class="chip cb">React 19 · Vite 8 · shadcn/ui</span>
+  <span class="chip co">pnpm monorepo</span>
+</div>
+
+<div class="callout info">
+<b>Goal.</b> Build a web IDE where user writes assembly, assembles it, and steps through execution while watching source ↔ machine code mapping, disassembly, registers (all at once + per-register multi-format view), flags, memory, stack, variables and an emulated text screen. Everything runs in the browser — no backend. Architecture must accept 8-bit (6502/Z80/8080), 16-bit (8086), 32-bit (i386, RV32) and 64-bit (x86-64, RV64) CPUs later as plugins without touching UI code.
+</div>
+
+<div class="toc">
+<div><a href="#d">1 · Decisions</a></div>
+<div><a href="#ref">2 · emu8086 reference → scope</a></div>
+<div><a href="#arch">3 · System architecture</a></div>
+<div><a href="#repo">4 · Repo layout</a></div>
+<div><a href="#contracts">5 · Core contracts</a></div>
+<div><a href="#multi">6 · Multi-arch strategy</a></div>
+<div><a href="#x86">7 · 8086 specifics</a></div>
+<div><a href="#ui">8 · UI & panels</a></div>
+<div><a href="#phases">9 · Phases & tasks</a></div>
+<div><a href="#test">10 · Testing</a></div>
+<div><a href="#risk">11 · Risks</a></div>
+<div><a href="#agents">12 · Execution rules for agents</a></div>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="d"><span class="n">1</span>Decisions</h2>
+<p>Defaults below are chosen; rows marked <span class="chip cy">confirm</span> are open for Dušan to override before Phase 0 starts.</p>
+<div class="tw"><table>
+<tr><th>Topic</th><th>Choice</th><th>Why</th><th></th></tr>
+<tr><td>Backend</td><td><b>None.</b> Static SPA. Go/ConnectRPC/Postgres not used.</td><td>Request: client-side if possible. Everything (assemble, emulate, persist) fits in browser.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Emulator core language</td><td><b>TypeScript</b>, runs in Web Worker</td><td>One toolchain, debuggable in devtools, 8086 needs ~5–10 MIPS max — JS JIT does 50+ MIPS easily. Rust→WASM only if later 64-bit OS-boot perf demands it; contracts allow swapping one arch core to WASM.</td><td><span class="chip cy">confirm</span></td></tr>
+<tr><td>Build</td><td>Vite 8 (Rolldown), pnpm workspaces</td><td>Current stable (Vite 8.0 Mar 2026, 8.1 Jun 2026).</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>UI libs</td><td>React 19, React Router (current major — v8 as of mid-2026, declarative mode), shadcn/ui, Zustand, TanStack Form, date-fns</td><td>CLAUDE.md stack. connect-query dropped (no RPC).</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Code editor</td><td><b>CodeMirror 6</b> (custom <code>StreamLanguage</code> per arch, lint + gutter extensions)</td><td>Small bundle, very customizable gutters/decorations (needed for current-line highlight, breakpoints, address gutter). Monaco heavier, harder to customize.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Panel layout</td><td><b>Dockview</b> (dockview-react)</td><td>IDE docking: tabs, drag-to-dock, floating/popout panels, layout serialization. emu8086 has many floating windows — docking is the web equivalent.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Long lists</td><td>@tanstack/react-virtual</td><td>Memory (1 MiB+) and disassembly lists.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Worker RPC</td><td>Comlink</td><td>Typed RPC over postMessage; tiny.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Persistence</td><td>IndexedDB via <code>idb</code> (projects/files), localStorage (layout, prefs)</td><td>No server. Export/import as .asm / .zip.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Assembler syntax (8086)</td><td>emu8086/MASM-like dialect</td><td>Students copy emu8086 examples. NASM-mode later as second dialect of same plugin.</td><td><span class="chip cy">confirm</span></td></tr>
+<tr><td>Lint/format</td><td>Biome (lint + format)</td><td>Chosen by Dušan.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Tests</td><td>Vitest (+ Playwright for e2e)</td><td>Vite-native.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Dev runner</td><td>mprocs: <code>vite dev</code>, <code>vitest --watch</code>, <code>tsc -b --watch</code></td><td>No DB/Docker needed.</td><td><span class="chip cg">fixed</span></td></tr>
+<tr><td>Hosting</td><td>Any static host. COOP/COEP optional (only if SharedArrayBuffer path enabled)</td><td>Default path uses postMessage snapshots, works everywhere.</td><td><span class="chip cg">fixed</span></td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="ref"><span class="n">2</span>emu8086 reference → scope</h2>
+<p>Feature inventory taken from emu8086 v3.07/v4 help (Using Emulator, Tutorials part 3, Supported Interrupts, I/O ports, Compiling). <span class="k-yes">●</span> MVP &nbsp; <span class="k-later">●</span> later phase &nbsp; <span class="k-no">●</span> out of scope.</p>
+<div class="tw"><table>
+<tr><th>emu8086 feature</th><th>What it does there</th><th>webemu equivalent</th><th></th></tr>
+<tr><td>Source editor</td><td>Syntax-coloured editor, Compile / Emulate buttons (F5)</td><td>CodeMirror panel, live diagnostics, Assemble+Run (F5)</td><td class="k-yes">●</td></tr>
+<tr><td>Emulator main window</td><td>Registers (AX..DX split H/L, CS IP SS SP BP SI DI DS ES), memory list (1K block: address, hex, dec, ASCII), disassembly list</td><td>Separate docked panels: <i>Registers</i>, <i>Memory</i>, <i>Disassembly</i></td><td class="k-yes">●</td></tr>
+<tr><td>Buttons</td><td>Load, Reload, Single Step (F8), Step Back, Run, step delay (ms)</td><td>Toolbar: Assemble, Reset, Step Into, Step Over (macro/CALL/INT), Step Out, Step Back, Run, Pause, delay slider 0–2000 ms</td><td class="k-yes">●</td></tr>
+<tr><td>Original source window</td><td>Shows source, next instruction highlighted</td><td>Editor itself highlights current line; read-only lock while running</td><td class="k-yes">●</td></tr>
+<tr><td>Extended Value Viewer</td><td>Double-click register/memory word → value in all forms, editable (HEX/BIN/OCT…)</td><td><i>Register Inspector</i>: hex, unsigned dec, signed dec, octal, binary (bit toggles), ASCII; editable; sub-register breakdown</td><td class="k-yes">●</td></tr>
+<tr><td>Variables window</td><td>Named vars; per-var Elements (array size) + format HEX/BIN/OCT/SIGNED/UNSIGNED/CHAR; edit value, arrays, strings, expressions</td><td><i>Variables</i> panel from assembler symbol table, same formats, element count, edit with expression parser</td><td class="k-yes">●</td></tr>
+<tr><td>Stack window</td><td>SS:SP region as words</td><td><i>Stack</i> panel: words/slots around SP, SP/BP markers, return-address annotation</td><td class="k-yes">●</td></tr>
+<tr><td>Flags window</td><td>View/modify flags</td><td><i>Flags</i> panel, toggles + "last changed by" hint</td><td class="k-yes">●</td></tr>
+<tr><td>Emulator screen</td><td>80x25 CGA text at B800:0000, 8 pages, keyboard</td><td><i>Screen</i> panel (canvas, CP437 font) + keyboard capture</td><td class="k-yes">●</td></tr>
+<tr><td>BIOS/DOS interrupts</td><td>INT 10h (00,01,02,03,05,06,07,08,09,0A,0E,13,1003), 11h, 12h, 13h, 15h/86, 16h/00,01, 19h, 1Ah/00, 20h, 21h (01,02,09,0A,4C)</td><td>High-level-emulated (HLE) services in JS, same list; 21h extended later</td><td class="k-yes">●</td></tr>
+<tr><td>Output formats</td><td>#MAKE_COM# (ORG 100h), #MAKE_EXE#, #MAKE_BIN#, #MAKE_BOOT# (ORG 7C00h)</td><td>Loaders: COM, BIN, BOOT in MVP; EXE (MZ, relocations) phase 7</td><td class="k-yes">●</td></tr>
+<tr><td>ALU view, lexical flag analyser</td><td>Shows ALU operation, explains flag changes</td><td><i>Explain</i> panel: last instruction, operands before/after, flags diff with reason</td><td class="k-later">●</td></tr>
+<tr><td>Virtual devices on ports</td><td>Traffic lights (port 4), stepper motor (7), robot (9), LED display, thermometer, printer…</td><td>Device plugin API + 2 own devices (LED bar, 7-seg). Own art, own designs.</td><td class="k-later">●</td></tr>
+<tr><td>Virtual floppy, boot from floppy</td><td>INT 13h on FLOPPY_0..3 images</td><td>Disk image in IndexedDB, INT 13h 02/03</td><td class="k-later">●</td></tr>
+<tr><td>FPU</td><td>8087 view</td><td>—</td><td class="k-no">●</td></tr>
+<tr><td>emu8086.inc macro lib</td><td>PRINT, PRINTN, GET_STRING…</td><td>Own <code>stdio.inc</code> with own macros (not a copy)</td><td class="k-later">●</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="arch"><span class="n">3</span>System architecture</h2>
+<div class="arch">
+  <div class="col">
+    <div class="lbl">Main thread (React)</div>
+    <div class="box"><b class="cg">Editor</b> CodeMirror + per-arch language, lint, breakpoint gutter, current-line deco</div>
+    <div class="box"><b class="cc">Panels</b> registers · flags · disasm · memory · stack · variables · screen · console</div>
+    <div class="box"><b class="cm">Zustand stores</b> project · session(snapshot) · ui prefs</div>
+    <div class="box"><b class="cy">Persistence</b> IndexedDB projects, localStorage layout</div>
+  </div>
+  <div class="mid">Comlink / postMessage · snapshots + events</div>
+  <div class="col">
+    <div class="lbl">Workers</div>
+    <div class="box"><b class="co">asm.worker</b> assemble on demand + debounced live diagnostics → <code>AssembledProgram</code></div>
+    <div class="box"><b class="co">emu.worker</b> <code>Machine</code> = CPU plugin + Bus + Devices + Runtime(HLE) + Debugger(breakpoints, journal, run loop)</div>
+    <div class="box"><b class="cb">Arch plugin</b> (shared by both workers + UI): registers desc, assembler, disassembler, cpu factory, syntax, formats</div>
+  </div>
+</div>
+<div class="grid3">
+  <div class="card"><h4 class="cc">Run loop</h4><ul><li>Batch N instr / slice (default budget 4 ms), then yield (<code>setTimeout 0</code> / MessageChannel)</li><li>delay&gt;0: 1 instr per tick, snapshot each</li><li>Breakpoint / HLT / input-wait / error stops</li></ul></div>
+  <div class="card"><h4 class="cg">UI sync</h4><ul><li>On stop: full <code>Snapshot</code></li><li>While running: throttled ≤30 Hz partial snapshot (regs + visible memory windows the UI subscribed)</li><li>UI requests memory ranges by viewport</li></ul></div>
+  <div class="card"><h4 class="cm">Step back</h4><ul><li>Journal ring buffer: per instr {reg file copy, memory writes (addr, old byte), IO side effects, device state token}</li><li>Default depth 100 000 instr, configurable</li><li>Undo = restore in reverse</li></ul></div>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="repo"><span class="n">4</span>Repo layout</h2>
+<pre>webemu/
+├─ package.json · pnpm-workspace.yaml · tsconfig.base.json · biome.json · mprocs.yaml
+├─ packages/
+│  ├─ <span class="t">emu-core/</span>       <span class="c"># arch-agnostic: contracts, Bus, PagedMemory, Debugger, Journal, symbols, value formatting</span>
+│  ├─ <span class="t">asm-kit/</span>        <span class="c"># generic assembler engine: lexer helpers, expr evaluator, multi-pass layout, macros, includes, listing</span>
+│  ├─ <span class="t">arch-x86/</span>       <span class="c"># 8086 now; later 80186/80386/x86-64 via mode flags in same decoder tables</span>
+│  │  └─ src/{regs.ts, cpu/, decode/, asm/, disasm/, syntax.ts, plugin.ts}
+│  ├─ <span class="t">machine-pc/</span>     <span class="c"># PC-like machine: 1 MiB map, IVT, BIOS/DOS HLE, CGA text, keyboard, loaders (COM/BIN/BOOT/EXE)</span>
+│  ├─ <span class="t">devices/</span>        <span class="c"># port/MMIO device plugins (LED bar, 7-seg …)</span>
+│  ├─ <span class="t">workers/</span>        <span class="c"># emu.worker.ts, asm.worker.ts, Comlink API types</span>
+│  └─ <span class="t">arch-6502/</span>      <span class="c"># Phase 8: 8-bit validation arch (proves the abstraction)</span>
+├─ apps/web/
+│  └─ src/{main.tsx, routes/, layout/ (dockview), panels/*, editor/, stores/, components/ui (shadcn), lib/}
+└─ tools/
+   └─ fetch-tests.ts  <span class="c"># downloads SingleStepTests JSON into .cache/ (gitignored)</span></pre>
+<p>Dependency direction: <code>emu-core ← asm-kit ← arch-* ← machine-* ← workers ← apps/web</code>. <code>apps/web</code> may import <code>arch-*</code> only for <code>ArchPlugin</code> UI metadata (register descriptors, syntax). No package imports from <code>apps/</code>.</p>
+
+<!-- ===================================================== -->
+<h2 id="contracts"><span class="n">5</span>Core contracts (emu-core)</h2>
+<p>These are the stable seam. UI and debugger only use these; never arch internals.</p>
+<pre><span class="k">export interface</span> <span class="t">ArchPlugin</span> {
+  id: string;                         <span class="c">// "x86-8086", "6502", "rv64i"</span>
+  name: string;
+  wordBits: 8 | 16 | 32 | 64;
+  addressBits: number;                <span class="c">// 16, 20, 32, 48 … addresses are JS number (≤ 2^53)</span>
+  endianness: <span class="s">"little"</span> | <span class="s">"big"</span>;
+  registers: RegisterDesc[];          <span class="c">// incl. aliases (AL → AX bits 0..7)</span>
+  flags: FlagDesc[];                  <span class="c">// bit fields of a status register</span>
+  registerLayout: RegisterGroup[];    <span class="c">// how "all registers" grid is drawn</span>
+  addressing: AddressModel;           <span class="c">// flat | segmented: parse/format "0700:0100", toLinear()</span>
+  stack: { sp: string; bp?: string; slotBytes: number; growsDown: boolean;
+           base?: number;                                  <span class="c">// linear offset added to SP on flat archs (6502: 0x0100)</span>
+           returnAddress?: { bytes: number; bias: number }; <span class="c">// CALL pushes returnAddr − bias over bytes (6502: {2, 1})</span>
+           pointsToFree?: boolean };                        <span class="c">// SP addresses the next free slot (6502)</span>
+  segmentRoles?: { code: string; data: string; stack: string; extra?: string };  <span class="c">// segmented archs: CS:IP-style display</span>
+  dialects: AssemblerDialect[];       <span class="c">// ≥1; each has assembler + syntax + file templates</span>
+  disassembler: Disassembler;
+  createCpu(bus: Bus): CpuCore;
+  machines: MachineFactoryId[];       <span class="c">// which machine profiles it can run in</span>
+}
+
+<span class="k">export interface</span> <span class="t">RegisterDesc</span> {
+  id: string; bits: number; group: <span class="s">"gp"</span>|<span class="s">"segment"</span>|<span class="s">"pointer"</span>|<span class="s">"index"</span>|<span class="s">"ip"</span>|<span class="s">"flags"</span>|<span class="s">"other"</span>;
+  aliasOf?: { parent: string; shift: number };   <span class="c">// AH = AX shift 8, bits 8</span>
+  editable: boolean;
+}
+
+<span class="k">export interface</span> <span class="t">CpuCore</span> {
+  reset(): void;
+  step(): StepResult;                 <span class="c">// executes exactly one instruction (or one REP iteration — see §7)</span>
+  getReg(id: string): bigint;         <span class="c">// UI path; bigint so 64-bit safe</span>
+  setReg(id: string, v: bigint): void;
+  saveRegs(): Uint8Array;             <span class="c">// raw register file, used by journal (fast)</span>
+  loadRegs(b: Uint8Array): void;
+  pc(): number;                       <span class="c">// linear address of next instruction</span>
+  saveRegsInto?(dst: Uint8Array, offset: number): void;   <span class="c">// optional fast paths for the debugger:</span>
+  lastFlow?(): InstrFlow;  lastLen?(): number;            <span class="c">// flow class + length of the last step()</span>
+  raiseInterrupt?(vector: number): void;
+}
+<span class="k">export type</span> <span class="t">StepResult</span> = { kind: <span class="s">"ok"</span> } | { kind: <span class="s">"halt"</span> } | { kind: <span class="s">"trap"</span>; vector: number }
+  | { kind: <span class="s">"hle"</span>; service: number } | { kind: <span class="s">"fault"</span>; message: string };
+
+<span class="k">export interface</span> <span class="t">Bus</span> {                <span class="c">// endian helpers built on read8/write8; fast paths allowed</span>
+  read8(a: number): number;  write8(a: number, v: number): void;
+  read16(a: number): number; write16(a: number, v: number): void;
+  read32(a: number): number; write32(a: number, v: number): void;
+  ioIn(port: number, bits: 8|16|32): number; ioOut(port: number, bits: 8|16|32, v: number): void;
+  peekBytes?(a: number, len: number): Uint8Array;   <span class="c">// side-effect-free read: MMIO via Device.mmioPeek, else 0xFF</span>
+  onWrite?: (a: number, old: number) =&gt; void;   <span class="c">// journal hook</span>
+}
+<span class="c">// PagedMemory: Map&lt;pageNo, Uint8Array(4096)&gt;, lazily allocated → works for 64 KiB, 1 MiB and 48-bit spaces.</span>
+<span class="c">// Small spaces (≤ 16 MiB) may use one flat Uint8Array for speed — same interface.</span>
+
+<span class="k">export interface</span> <span class="t">AssembledProgram</span> {
+  arch: string; dialect: string; format: string;           <span class="c">// "com" | "bin" | "boot" | "exe" | "raw"</span>
+  chunks: { loadAddr: number; bytes: Uint8Array }[];
+  entry: { pc: number; regs?: Record&lt;string, bigint&gt; };
+  sourceMap: SourceMapEntry[];   <span class="c">// { addr, len, file, line, colFrom, colTo, macroStack? }</span>
+  symbols: Symbol[];             <span class="c">// { name, kind: label|var|const|proc|segment, addr?, value?, elemBytes, count, file, line }</span>
+  listing: ListingLine[];        <span class="c">// addr | bytes | source text  (machine-code panel)</span>
+  diagnostics: Diagnostic[];     <span class="c">// { severity, file, line, col, message }</span>
+}
+
+<span class="k">export interface</span> <span class="t">Disassembler</span> {
+  decode(bus: ReadOnlyBus, addr: number, ctx?: DecodeCtx): DecodedInstr;  <span class="c">// { addr, len, bytes, mnemonic, operands, text, flow: next|jump|call|ret|int, target? }</span>
+}
+
+<span class="k">export interface</span> <span class="t">EmulatorApi</span> {        <span class="c">// exposed by emu.worker via Comlink</span>
+  load(p: AssembledProgram, machine: MachineProfile): Promise&lt;Snapshot&gt;;
+  reset(): Promise&lt;Snapshot&gt;;
+  step(mode: <span class="s">"into"</span>|<span class="s">"over"</span>|<span class="s">"out"</span>): Promise&lt;StopInfo&gt;;
+  stepBack(n?: number): Promise&lt;StopInfo&gt;;
+  run(opts: { delayMs: number }): void;  pause(): Promise&lt;StopInfo&gt;;
+  setBreakpoints(bps: Breakpoint[]): void;   <span class="c">// pc | memory-write | register-condition (later)</span>
+  readMemory(addr: number, len: number): Promise&lt;Uint8Array&gt;;
+  writeMemory(addr: number, bytes: Uint8Array): Promise&lt;void&gt;;
+  setRegister(id: string, v: bigint): Promise&lt;void&gt;;
+  input(ev: KeyInput): void;
+  setDeviceInput(deviceId: string, value: number): Promise&lt;void&gt;;   <span class="c">// e.g. switches; external input, not journaled</span>
+  subscribe(cb: (e: EmuEvent) =&gt; void): void;    <span class="c">// stop, snapshot, screen-dirty, console-out, device-state</span>
+}
+<span class="k">export interface</span> <span class="t">Snapshot</span> { regs: Record&lt;string, bigint&gt;; changedRegs: string[]; pc: number;
+  steps: number; cycles?: number; dirtyPages: number[]; stack: StackSlot[]; status: RunStatus }</pre>
+
+<h3>Value formatting (shared, pure, heavily tested)</h3>
+<pre>formatValue(v: bigint, bits: number, fmt: <span class="s">"hex"</span>|<span class="s">"udec"</span>|<span class="s">"sdec"</span>|<span class="s">"oct"</span>|<span class="s">"bin"</span>|<span class="s">"ascii"</span>, opts?) : string
+parseValue(text: string, bits: number, dialectRadix?: RadixRules): bigint | ParseError   <span class="c">// accepts 1Ah, 0x1A, $1F, 101b, %1010, 17o, 'A', -5, expressions</span></pre>
+<p>ASCII: per byte, non-printables shown as <code>·</code>; binary grouped by nibble; signed uses two's complement of <code>bits</code>.</p>
+
+<div class="callout"><b>Changes since plan</b>
+<ul>
+<li><code>ArchPlugin.segmentRoles</code>: which segment register qualifies code/data/stack addresses.</li>
+<li><code>ArchPlugin.stack.base</code> / <code>returnAddress</code> (+ <code>pointsToFree</code>): page-1 stacks and multi-slot, biased return addresses; Debugger compares SP modulo its register width.</li>
+<li><code>CpuCore</code> fast-path hooks: <code>saveRegsInto</code>, <code>lastFlow</code>, <code>lastLen</code>.</li>
+<li><code>Device.mmioPeek</code> (+ <code>Bus.peekBytes</code>): side-effect-free reads for memory views, disassembly and the debugger.</li>
+<li><code>Machine.setDeviceInput</code> and <code>EmulatorApi.setDeviceInput</code>: host-driven device input (clickable switches).</li>
+<li>asm-kit: <code>LexerConfig.numberPrefixes</code> and <code>PreprocessConfig.keywords</code> (ca65 <code>.macro</code>/<code>.include</code> without source rewriting).</li>
+<li>Biome (lint + format) instead of ESLint.</li>
+</ul></div>
+
+<!-- ===================================================== -->
+<h2 id="multi"><span class="n">6</span>Multi-architecture strategy</h2>
+<div class="tw"><table>
+<tr><th>Concern</th><th>8-bit (6502, Z80, 8080)</th><th>16-bit (8086)</th><th>32-bit (i386, RV32)</th><th>64-bit (x86-64, RV64)</th><th>How abstraction handles it</th></tr>
+<tr><td>Register width</td><td>8 + 16 pairs</td><td>16 + 8 aliases</td><td>32 (+16/8 aliases on x86)</td><td>64</td><td><code>RegisterDesc.bits</code>, <code>aliasOf</code>; UI uses bigint</td></tr>
+<tr><td>Address space</td><td>64 KiB</td><td>1 MiB segmented</td><td>4 GiB flat/paged</td><td>48-bit</td><td><code>PagedMemory</code> sparse; <code>AddressModel</code> formats/parses</td></tr>
+<tr><td>Address display</td><td><code>C000</code></td><td><code>0700:0100</code> + linear</td><td><code>00401000</code></td><td><code>0000 7FFF 0040 1000</code></td><td><code>AddressModel.format()</code></td></tr>
+<tr><td>Stack</td><td>6502: page 1, 1-byte slots</td><td>SS:SP, 2-byte</td><td>4-byte</td><td>8-byte</td><td><code>stack.slotBytes</code>, <code>sp</code>, <code>base</code>, <code>returnAddress</code></td></tr>
+<tr><td>Flags</td><td>NV-BDIZC / SZ-H-PNC</td><td>ODITSZAPC</td><td>EFLAGS</td><td>RFLAGS / none (RISC-V)</td><td><code>FlagDesc[]</code>; empty → panel hidden</td></tr>
+<tr><td>I/O</td><td>MMIO (6502), ports (Z80)</td><td>ports</td><td>ports/MMIO</td><td>MMIO</td><td>Bus <code>ioIn/ioOut</code> + MMIO device mapping</td></tr>
+<tr><td>Runtime services</td><td>none / tiny ROM</td><td>BIOS/DOS HLE</td><td>Linux-like syscalls HLE</td><td>syscalls HLE</td><td><code>MachineProfile</code> owns HLE + loaders</td></tr>
+<tr><td>Hot-path ints</td><td colspan="2">JS number, <code>&amp; 0xFF/0xFFFF</code></td><td><code>&gt;&gt;&gt; 0</code>, Math.imul</td><td>two u32 halves inside core; bigint only at API</td><td>Core internals free; API is bigint</td></tr>
+</table></div>
+<div class="callout"><b>Rule:</b> no file in <code>apps/web</code> or <code>emu-core</code> may mention a concrete register name (<code>AX</code>, <code>SP</code>…). Everything comes from <code>ArchPlugin</code>. Phase 8 (6502) exists to prove this rule holds.</div>
+<p><b>Machine profile vs arch.</b> <code>ArchPlugin</code> = CPU + assembler. <code>MachineProfile</code> = memory map, devices, loaders, HLE services (e.g. <i>pc-dos</i> for 8086, <i>bare-64k</i> for 6502, <i>linux-user</i> for RV64 later). One arch may run on several machines.</p>
+
+<!-- ===================================================== -->
+<h2 id="x86"><span class="n">7</span>8086 specifics</h2>
+<div class="grid2">
+<div class="card"><h4 class="cc">CPU core (arch-x86/cpu)</h4><ul>
+<li>Full 8086 ISA incl. undocumented-but-tested behaviour matching SingleStepTests 8088 suite (POP CS 0Fh, SALC D6h, aliases 60–6F→70–7F, C0/C1/C8/C9 aliases, flag results of MUL/DIV/AAA…)</li>
+<li>Decode via 256-entry opcode table + ModRM decoder shared with disassembler (one table, two consumers)</li>
+<li>Prefixes: segment override, REP/REPNE, LOCK; REP string ops execute one iteration per <code>step()</code> but Step Into treats full REP as one step (configurable)</li>
+<li>Interrupts: INT n, INTO, divide error (vector 0), single-step TF (vector 1)</li>
+<li>Register file in <code>Uint16Array(14)</code>; 8-bit aliases via index math; flags as separate lazy-computed fields (compute on read) for speed</li>
+<li>Cycle counts: optional table, not cycle-accurate (no prefetch queue)</li>
+</ul></div>
+<div class="card"><h4 class="cg">Assembler dialect "emu8086/MASM"</h4><ul>
+<li>Numbers: <code>1Ah 0x1A 101b 17o 'A' "str"</code>, <code>$</code>, expressions (+ - * / MOD SHL SHR AND OR NOT, parentheses)</li>
+<li>Data: <code>DB DW DD</code>, <code>DUP(?)</code>, strings, <code>?</code></li>
+<li>Directives: <code>ORG EQU = SEGMENT/ENDS ASSUME PROC/ENDP MACRO/ENDM LOCAL INCLUDE END</code>, <code>#MAKE_COM# #MAKE_BIN# #MAKE_BOOT# #MAKE_EXE#</code>, <code>name=</code> header lines for BIN</li>
+<li>Operators: <code>OFFSET SEG BYTE PTR WORD PTR SHORT NEAR FAR</code>, <code>LENGTH SIZE TYPE</code></li>
+<li>Multi-pass until sizes stable (jump shortening), max 16 passes, then error</li>
+<li>Macro expansion keeps <code>macroStack</code> in source map so stepping inside macros points at call site + expansion</li>
+<li>Case-insensitive mnemonics/registers; labels case-insensitive (emu8086 compatible), option to make sensitive</li>
+</ul></div>
+<div class="card"><h4 class="cm">Machine "pc-dos" (machine-pc)</h4><ul>
+<li>1 MiB flat Uint8Array; IVT 0000–03FF, BDA 0400–04FF, CGA text B8000 (8 pages ×4 KiB)</li>
+<li>HLE trap: IVT entries point to stubs at <code>F000:(vector*4)</code>; CPU checks "linear address ∈ trap set" before fetch → runs JS service → performs IRET. User can still hook IVT (real behaviour).</li>
+<li>Services: list in §2; INT 21h/0Ah, 01h, 16h/00 block → status <code>waiting-input</code></li>
+<li>Loaders: COM (PSP at seg:0000, code at seg:0100, SP=FFFE, push 0 so RET → INT 20h at PSP:0000), BIN (header regs), BOOT (0000:7C00), EXE (MZ header, relocations) in Phase 7</li>
+<li>Default load segment 0700h (emu8086 convention)</li>
+</ul></div>
+<div class="card"><h4 class="co">Variables & stack data</h4><ul>
+<li>Variables = symbols <code>kind=var</code>: name, address, element size (1/2/4), count (from DUP / list length), editable display count + format (HEX/BIN/OCT/SIGNED/UNSIGNED/CHAR) per var, persisted per project</li>
+<li>Stack panel: slots SP-8 … SP+N; markers SP, BP; annotate slot if it equals return address pushed by CALL/INT (debugger tracks a shadow call stack)</li>
+<li>Call stack (shadow) shown as mini list: proc name from symbols</li>
+</ul></div>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="ui"><span class="n">8</span>UI & panels</h2>
+<h3>Default layout (Dockview; all panels movable, layout saved)</h3>
+<div class="mock">
+  <div class="tb">▶ Assemble+Run F5 · ⏭ Step F8 · ↷ Over F10 · ↑ Out ⇧F11 · ⏮ Back F7 · ⏸ Pause · ⟲ Reset · delay [==●---] 200ms · arch: 8086 · format: COM · status: paused @0700:0105</div>
+  <div class="ed">EDITOR (CodeMirror)<br>gutter: ● bp | addr<br>&nbsp;&nbsp;org 100h<br>▶ mov ax, 5 &nbsp;&nbsp;◀ current<br>&nbsp;&nbsp;add ax, bx<br>&nbsp;&nbsp;msg db 'hi$'</div>
+  <div class="da">MACHINE CODE / DISASM<br>0700:0100 B8 05 00 &nbsp;MOV AX,0005 ← L3<br>0700:0103 01 D8 &nbsp;&nbsp;&nbsp;ADD AX,BX ← L4</div>
+  <div class="rg">REGISTERS (all, hex)<br>AX 00|05 &nbsp;BX 00|00<br>CX .. DX ..<br>CS 0700 IP 0103<br>SS SP BP SI DI DS ES<br>FLAGS O D I T S Z A P C</div>
+  <div class="mm">MEMORY 0700:0100 ▾<br>0100 B8 05 00 01 D8 ... ¸...Ø</div>
+  <div class="st">STACK SS:SP<br>FFFE 0000 ← SP</div>
+  <div class="bt"><div class="cg">VARIABLES</div><div class="cc">SCREEN 80×25</div><div class="cm">REGISTER INSPECTOR</div><div class="cy">PROBLEMS / CONSOLE</div></div>
+</div>
+
+<h3>Panel specs</h3>
+<div class="tw"><table>
+<tr><th>Panel</th><th>Must show</th><th>Interactions</th></tr>
+<tr><td class="cg">Editor</td><td>Syntax highlight per dialect, diagnostics squiggles, address gutter (from source map), breakpoint gutter, current-line highlight, lines changed since last assemble dimmed</td><td>Click gutter = toggle bp; hover mnemonic = instruction doc; Ctrl+click label = go to def; read-only while session running (unlock on edit → session marked stale)</td></tr>
+<tr><td class="cc">Machine code / Disassembly</td><td>Two modes: <b>Listing</b> (assembler output: addr · bytes · source) and <b>Live disasm</b> (decoded from memory around PC — shows self-modified code); each row links to source line; symbol labels inline</td><td>Click row ↔ select source line (bidirectional highlight); set bp; "follow PC" toggle; jump to address/symbol</td></tr>
+<tr><td class="cm">Registers (all)</td><td>Grid from <code>registerLayout</code>; hex; x86 GP regs split H|L; changed-since-last-step in color; flags row</td><td>Inline edit (hex); click → opens Inspector for that register</td></tr>
+<tr><td class="cm">Register Inspector</td><td>Selected register: hex, unsigned dec, signed dec, octal, binary (clickable bits, nibble grouped, bit indices), ASCII per byte; sub-registers (AX → AH, AL); previous value</td><td>Edit any field → all update (parseValue); pin multiple inspectors; also opens for memory word/dword/qword at address</td></tr>
+<tr><td class="cb">Memory</td><td>Virtualized hex dump, 16 bytes/row: address (arch format + linear), hex, ASCII; optional decimal column; changed bytes highlighted (fade over steps); markers for PC, SP, var ranges</td><td>Go to address / segment:offset / symbol / register (e.g. "DS:SI"); edit byte; select range → Inspector as word/dword; multiple memory tabs</td></tr>
+<tr><td class="co">Stack</td><td>Slots around SP (width from plugin), address, value hex, ASCII, annotations (ret addr → proc name, saved BP)</td><td>Edit slot; click value → memory/disasm jump</td></tr>
+<tr><td class="cg">Variables</td><td>Table: name · address · type · elements · value (formatted) per var</td><td>Change format, element count; edit value (number, list, string, expression) per §7</td></tr>
+<tr><td>Flags</td><td>Each flag: letter, name, value, color when changed</td><td>Toggle</td></tr>
+<tr><td class="cc">Screen</td><td>80×25 / 40×25 text from CGA memory, 16 colors, cursor, active page</td><td>Focus → keystrokes into keyboard buffer (BIOS scan codes); "paste as keystrokes"</td></tr>
+<tr><td class="cy">Console / Problems</td><td>Assembler diagnostics (click → line); run log (stops, faults, HLE calls optional)</td><td>Filter</td></tr>
+</table></div>
+<p>Routes: <code>/</code> project list (date-fns relative times) · <code>/p/:projectId</code> IDE · <code>/docs/:arch/:topic</code> instruction reference. TanStack Form for: new project dialog, settings, value edit dialogs.</p>
+
+<!-- ===================================================== -->
+<h2 id="phases"><span class="n">9</span>Phases & tasks</h2>
+<p>Effort: <span class="chip cg">S</span> ≤1 day · <span class="chip cy">M</span> 2–4 days · <span class="chip cr">L</span> 1–2 weeks (single agent). Lanes after Phase 1 run in parallel.</p>
+<div class="bar"><span style="width:6%;background:var(--mut)"></span><span style="width:10%;background:var(--c)"></span><span style="width:20%;background:var(--m)"></span><span style="width:18%;background:var(--g)"></span><span style="width:12%;background:var(--o)"></span><span style="width:10%;background:var(--b)"></span><span style="width:14%;background:var(--y)"></span><span style="width:10%;background:var(--r)"></span></div>
+<div class="chips"><span class="chip cmut">P0 scaffold</span><span class="chip cc">P1 core</span><span class="chip cm">P2 CPU</span><span class="chip cg">P3 asm/disasm</span><span class="chip co">P4 machine</span><span class="chip cb">P5 worker/debugger</span><span class="chip cy">P6 UI</span><span class="chip cr">P7–8 extras + 2nd arch</span></div>
+
+<div class="phase"><header><b>P0 · Scaffold</b><span class="chip cg">S</span><span class="chip cmut">no deps</span></header><div>
+<ul>
+<li>Create pnpm workspace per §4; <code>tsconfig.base.json</code> (strict, <code>noUncheckedIndexedAccess</code>, project references)</li>
+<li><code>apps/web</code>: Vite 8 + React 19 + TS; Tailwind + shadcn init (read <a href="https://ui.shadcn.com/llms.txt">ui.shadcn.com/llms.txt</a>); React Router; Zustand</li>
+<li>Biome, Vitest workspace config, <code>mprocs.yaml</code> (web dev, vitest watch, tsc watch)</li>
+<li>Research latest versions with web search before pinning (CLAUDE.md rule)</li>
+</ul>
+<p class="acc">✓ <code>pnpm dev</code> serves blank IDE shell · <code>pnpm test</code>, <code>pnpm lint</code>, <code>pnpm typecheck</code> pass</p>
+</div></div>
+
+<div class="phase"><header><b>P1 · emu-core contracts</b><span class="chip cy">M</span><span class="chip dep">needs P0</span></header><div>
+<ul>
+<li>Implement types in §5; <code>PagedMemory</code> + <code>FlatMemory</code>; <code>Bus</code> with LE/BE helpers and write hook</li>
+<li><code>Journal</code> ring buffer (regs blob + memory old-bytes); <code>Debugger</code> (breakpoints, step into/over/out using <code>DecodedInstr.flow</code>, run loop with budget, shadow call stack)</li>
+<li><code>formatValue</code> / <code>parseValue</code>, <code>AddressModel</code> (flat + segmented)</li>
+<li>A fake <code>ArchPlugin</code> ("toy8": 4 regs, 6 opcodes) in tests to exercise debugger without real CPU</li>
+</ul>
+<p class="acc">✓ 100% unit coverage on formatting; debugger step/back/over/out tests pass on toy8</p>
+</div></div>
+
+<div class="phase"><header><b>P2 · 8086 CPU</b><span class="chip cr">L</span><span class="chip dep">needs P1</span><span class="chip cc">lane A</span></header><div>
+<ul>
+<li><code>arch-x86/regs.ts</code>: descriptors, aliases, flags, layout</li>
+<li><code>decode/</code>: opcode table + ModRM/EA calc (shared with disasm)</li>
+<li><code>cpu/</code>: all instruction groups (mov, arith, logic, shifts/rotates, mul/div, BCD, string+REP, control flow, INT/IRET, flags ops, IN/OUT, XLAT, LEA/LDS/LES, HLT, WAIT/ESC as NOP)</li>
+<li><code>tools/fetch-tests.ts</code>: download <a href="https://github.com/SingleStepTests/8088">SingleStepTests/8088</a> v2 JSON (gz) to <code>.cache/</code>; Vitest runner compares final regs + RAM (ignore cycles; mask undefined flags per <code>metadata.json</code>)</li>
+</ul>
+<p class="acc">✓ ≥ 99.5% of 8088 tests pass (excluding documented undefined-flag cases); failures listed per opcode in report</p>
+</div></div>
+
+<div class="phase"><header><b>P3 · asm-kit + 8086 assembler/disassembler</b><span class="chip cr">L</span><span class="chip dep">needs P1</span><span class="chip cg">lane B</span></header><div>
+<ul>
+<li><code>asm-kit</code>: line tokenizer framework, expression evaluator (bigint), symbol table, multi-pass layout with size convergence, macro preprocessor (params, LOCAL), include via virtual FS (<code>Map&lt;path,string&gt;</code>), listing + source map emission, diagnostics with columns</li>
+<li><code>arch-x86/asm</code>: operand parser, encoding tables (inverse of decode table, generated or hand-written), dialect in §7, output formats COM/BIN/BOOT (EXE in P7)</li>
+<li><code>arch-x86/disasm</code>: Intel syntax text, symbol substitution hook</li>
+<li><code>arch-x86/syntax.ts</code>: CodeMirror <code>StreamLanguage</code> + autocomplete list (mnemonics, registers, directives)</li>
+</ul>
+<p class="acc">✓ Golden corpus (≥300 instruction forms) matches NASM byte output where encodings are unique (script runs NASM locally, results committed as fixtures) · assemble→disassemble→assemble round-trip identical · every emitted byte covered by a source map entry</p>
+</div></div>
+
+<div class="phase"><header><b>P4 · machine-pc</b><span class="chip cy">M</span><span class="chip dep">needs P2 core decode + P1</span><span class="chip co">lane A after P2</span></header><div>
+<ul>
+<li>Memory map, IVT setup, HLE trap mechanism, BIOS/DOS services from §2</li>
+<li>CGA text buffer model + dirty tracking; keyboard buffer with BIOS scan codes</li>
+<li>Loaders COM / BIN / BOOT</li>
+<li>Integration tests: assemble sample → run → assert screen text / registers</li>
+</ul>
+<p class="acc">✓ "hello world" via INT 21h/09h and via direct B800 write both render; INT 16h waits for key</p>
+</div></div>
+
+<div class="phase"><header><b>P5 · Workers & session</b><span class="chip cy">M</span><span class="chip dep">needs P1; integrates P3,P4</span><span class="chip cb">lane C</span></header><div>
+<ul>
+<li><code>emu.worker</code> implementing <code>EmulatorApi</code> via Comlink; event stream; throttled snapshots; memory range subscriptions</li>
+<li><code>asm.worker</code>: <code>assemble(files, entry, arch, dialect)</code>; debounced live lint</li>
+<li>Arch/machine registry: <code>registerArch(plugin)</code>, <code>registerMachine(profile)</code>; lazy-load per arch with dynamic <code>import()</code></li>
+<li>Optional SAB fast path for memory when <code>crossOriginIsolated</code> (feature flag, off by default)</li>
+</ul>
+<p class="acc">✓ Run loop sustains ≥ 20 M instr/s on tight loop with no UI updates; UI stays at 60 fps while running; pause latency &lt; 50 ms</p>
+</div></div>
+
+<div class="phase"><header><b>P6 · UI</b><span class="chip cr">L</span><span class="chip dep">P1 types; mocks until P5</span><span class="chip cy">lane D</span></header><div>
+<ul>
+<li>Dockview shell + toolbar + keyboard shortcuts + layout persistence</li>
+<li>All panels in §8; each panel only consumes <code>ArchPlugin</code> + <code>Snapshot</code> + <code>EmulatorApi</code></li>
+<li>Develop against <code>MockEmulator</code> (in-memory, toy8) until P5 lands, then swap</li>
+<li>Projects: IndexedDB store, project list route, new-project templates (COM / BIN / BOOT), import/export .asm, download assembled binary</li>
+<li>Bundled samples (own, written from scratch): hello, loops, procedures, arrays/variables, stack demo, screen colors, keyboard echo</li>
+</ul>
+<p class="acc">✓ Playwright e2e: open sample → F5 → F8 ×5 → register AX matches → step back restores → variable edit reflects in memory panel · works at 1280px and is usable (stacked tabs) at 390px</p>
+</div></div>
+
+<div class="phase"><header><b>P7 · emu8086 extras</b><span class="chip cy">M</span><span class="chip dep">needs P4–P6</span></header><div>
+<ul>
+<li>EXE format (MZ) + SEGMENT-based templates</li>
+<li>Explain panel (ALU/flag analyser equivalent)</li>
+<li>Device plugin API + LED bar (port) + 7-segment display devices with own visuals</li>
+<li>Virtual floppy (INT 13h) stored in IndexedDB; boot-from-floppy</li>
+<li><code>stdio.inc</code> macro library; instruction reference docs per arch</li>
+</ul>
+</div></div>
+
+<div class="phase"><header><b>P8 · Second arch: 6502 (8-bit)</b><span class="chip cy">M</span><span class="chip dep">needs P1–P6</span></header><div>
+<ul>
+<li><code>arch-6502</code> plugin (CPU, assembler dialect ca65-like subset, disasm, syntax) + <code>bare-64k</code> machine with memory-mapped char screen</li>
+<li>Validate with <a href="https://github.com/SingleStepTests/65x02">SingleStepTests/65x02</a> JSON</li>
+<li><b>Zero changes</b> allowed in <code>apps/web/panels/*</code> except bug fixes; any needed change = contract gap → fix in <code>emu-core</code></li>
+</ul>
+<p class="acc">✓ 6502 program steps with all panels working (no flags panel crash, 1-byte stack slots at page 1, flat addresses)</p>
+</div></div>
+
+<p class="cmut">Later (not specced here): 80186/80286 real mode, i386 protected mode, x86-64 user mode with syscall HLE, RV32I/RV64I, Z80/8080. Each = new plugin + machine profile.</p>
+
+<!-- ===================================================== -->
+<h2 id="test"><span class="n">10</span>Testing</h2>
+<div class="grid3">
+<div class="card"><h4 class="cm">CPU</h4><ul><li>SingleStepTests JSON (8088 v2 for 8086, 65x02 for 6502)</li><li>Not committed (size) — fetched by script, cached in CI</li><li>Per-opcode pass table printed</li></ul></div>
+<div class="card"><h4 class="cg">Assembler</h4><ul><li>NASM-generated golden fixtures (committed)</li><li>Round-trip asm↔disasm</li><li>Diagnostics snapshot tests (line/col/message)</li><li>Macro + include + DUP cases</li></ul></div>
+<div class="card"><h4 class="cc">UI / system</h4><ul><li>Vitest + Testing Library for panels with MockEmulator</li><li>Playwright e2e on samples</li><li>Perf bench script (uses ≤ cores−2 per CLAUDE.md)</li></ul></div>
+</div>
+
+<!-- ===================================================== -->
+<h2 id="risk"><span class="n">11</span>Risks</h2>
+<div class="tw"><table>
+<tr><th>Risk</th><th>Impact</th><th>Mitigation</th></tr>
+<tr><td>Assembler dialect ambiguity (MASM type inference, <code>mov [bx], 5</code> size)</td><td><span class="chip cr">high</span></td><td>Error "operand size unknown, use BYTE PTR/WORD PTR"; var types infer size like MASM; fixture coverage</td></tr>
+<tr><td>Contracts leak x86 assumptions</td><td><span class="chip cr">high</span></td><td>toy8 in P1, 6502 in P8, Biome/grep check banning register names in core/web</td></tr>
+<tr><td>Worker ↔ UI chattiness while running</td><td><span class="chip cy">med</span></td><td>Throttle, dirty pages, viewport subscriptions</td></tr>
+<tr><td>Step-back memory growth</td><td><span class="chip cy">med</span></td><td>Ring buffer cap; journal stores only diffs; REP ops journal per iteration</td></tr>
+<tr><td>Copying emu8086 assets</td><td><span class="chip cy">med</span></td><td>No reuse of its samples, emu8086.inc, device art or UI look; only functional parity</td></tr>
+<tr><td>64-bit perf in JS later</td><td><span class="chip cg">low now</span></td><td>Core contract permits per-arch WASM core</td></tr>
+</table></div>
+
+<!-- ===================================================== -->
+<h2 id="agents"><span class="n">12</span>Execution rules for agents</h2>
+<ul>
+<li>Orchestrator = main session; coding by subagents on <b>Sonnet 5.5</b>. One subagent per phase/lane; lanes A (P2→P4), B (P3), C (P5), D (P6) run in parallel once P1 merged.</li>
+<li>Every subagent gets: this document URL, its phase section, contract file paths (<code>packages/emu-core/src/*.ts</code>), acceptance criteria. Contract changes only by orchestrator.</li>
+<li>Before adding a dependency, web-search current version; pin exact versions.</li>
+<li>Keep <code>pnpm typecheck && pnpm lint && pnpm test</code> green at end of every task.</li>
+<li>Perf tests: limit worker/thread count to cores − 2.</li>
+<li>Commits (when asked): Haiku subagent writes conventional-commit messages, no "authored by" trailer.</li>
+</ul>
+
+<p class="cmut" style="margin-top:36px">Sources: emu8086 v3.07 help (Using Emulator, Tutorial part 3, Supported interrupts, I/O ports, Compiling Assembly Code); vite.dev/blog/announcing-vite8; dockview.dev; github.com/SingleStepTests/8088 & 8086; reactrouter.com changelog; CodeMirror language docs.</p>
+</main>
+</body>
+</html>

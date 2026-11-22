@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "webemu",
+  "compatibility_date": "2026-11-22",
+  // Static SPA: no Worker script, Cloudflare serves the Vite build directly.
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths (e.g. /p/:projectId) return index.html so React Router can route them.
+    "not_found_handling": "single-page-application"
+  },
+  // Workers Custom Domain: wrangler creates the DNS record + certificate in the d4s4.xyz zone.
+  "routes": [{ "pattern": "webemu.d4s4.xyz", "custom_domain": true }],
+  // Disable the *.workers.dev URL; the app is served only on the custom domain.
+  "workers_dev": false,
+  "preview_urls": false
+}

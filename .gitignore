@@ -1,0 +1,26 @@
+node_modules
+dist
+.cache
+coverage
+*.tsbuildinfo
+dist-types
+.wrangler
+
+# Playwright
+test-results
+playwright-report
+blob-report
+playwright/.cache
+
+# Cloudflare / env / secrets
+.dev.vars*
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+*.log
+.idea

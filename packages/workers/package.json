@@ -1,0 +1,17 @@
+{
+  "name": "@webemu/workers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@webemu/arch-6502": "workspace:*",
+    "@webemu/arch-x86": "workspace:*",
+    "@webemu/asm-kit": "workspace:*",
+    "@webemu/emu-core": "workspace:*",
+    "@webemu/machine-pc": "workspace:*",
+    "comlink": "4.4.2"
+  }
+}

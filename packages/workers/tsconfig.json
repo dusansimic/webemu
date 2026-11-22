@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "lib": ["ES2023", "DOM"],
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../machine-pc" },
+    { "path": "../arch-x86" },
+    { "path": "../arch-6502" },
+    { "path": "../asm-kit" },
+    { "path": "../emu-core" }
+  ]
+}
