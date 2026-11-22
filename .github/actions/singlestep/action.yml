@@ -1,0 +1,25 @@
+name: SingleStepTests cache
+description: Restore `.cache/singlestep` (8088 + 6502 suites); download and save it on a cache miss
+runs:
+  using: composite
+  steps:
+    - name: Restore SingleStepTests cache
+      id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: .cache/singlestep
+        key: singlestep-v1-${{ hashFiles('tools/fetch-tests.ts', 'tools/fetch-tests-6502.ts') }}
+    - name: Fetch SingleStepTests suites
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        pnpm fetch-tests
+        pnpm fetch-tests:6502
+    - name: Save SingleStepTests cache
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: .cache/singlestep
+        key: ${{ steps.cache.outputs.cache-primary-key }}
