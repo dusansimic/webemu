@@ -31,10 +31,19 @@ function setup() {
   return { m, dbg, p };
 }
 
-const state = (m: ReturnType<typeof setup>["m"]) => ({
+type State = { regs: number[]; mem: Uint8Array };
+
+const state = (m: ReturnType<typeof setup>["m"]): State => ({
   regs: [...m.cpu.saveRegs()],
-  mem: [...(m.memory as unknown as { data: Uint8Array }).data],
+  mem: (m.memory as unknown as { data: Uint8Array }).data.slice(),
 });
+
+/** Registers via toEqual (readable diff); 64 KB memory via a byte compare (toEqual on it is slow). */
+function expectState(actual: State, expected: State | undefined): void {
+  if (!expected) throw new Error("missing expected state");
+  expect(actual.regs).toEqual(expected.regs);
+  expect(Buffer.compare(actual.mem, expected.mem), "memory differs").toBe(0);
+}
 
 describe("Debugger over the 6502 machine", () => {
   it("steps and steps back with exact state restoration", () => {
@@ -50,13 +59,13 @@ describe("Debugger over the 6502 machine", () => {
     expect(n).toBeGreaterThan(20);
     for (let i = n - 1; i >= 0; i--) {
       expect(dbg.stepBack().reason).toBe("step");
-      expect(state(m)).toEqual(history[i]);
+      expectState(state(m), history[i]);
     }
     expect(dbg.stepBack().reason).toBe("end-of-history");
     // and forward again reproduces the same trace
     for (let i = 1; i <= n; i++) {
       dbg.stepInto();
-      expect(state(m)).toEqual(history[i]);
+      expectState(state(m), history[i]);
     }
   });
 

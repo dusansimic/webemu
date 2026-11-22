@@ -1,0 +1,23 @@
+name: Nightly full CPU suites
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  singlestep-all:
+    name: SingleStepTests (SST_ALL=1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/singlestep
+      - name: Run full test suite
+        run: pnpm test
+        env:
+          SST_ALL: "1"

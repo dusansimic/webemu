@@ -564,7 +564,9 @@ describe("misc syntax", () => {
 });
 
 describe("performance", () => {
-  it("assembles a 5000-line file in well under 200 ms (generous bound: 1 s)", () => {
+  // ~160 ms on a dev laptop; shared CI runners are several times slower and noisier.
+  const boundMs = process.env.CI ? 3000 : 1000;
+  it(`assembles a 5000-line file in well under 200 ms (generous bound: ${boundMs} ms)`, () => {
     const lines = ["org 100h", "start:"];
     for (let i = 0; i < 1000; i++) {
       lines.push(`l${i}: mov ax, ${i}`);
@@ -580,7 +582,7 @@ describe("performance", () => {
     const p = asm(src);
     const ms = performance.now() - t0;
     noErrors(p);
-    expect(ms).toBeLessThan(1000);
+    expect(ms).toBeLessThan(boundMs);
     console.log(`assembled ${lines.length} lines in ${ms.toFixed(1)} ms`);
   });
 });

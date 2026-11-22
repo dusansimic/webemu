@@ -149,5 +149,9 @@ describe("ScreenPanel", () => {
       const s = String.fromCharCode(...chars);
       expect(s).toContain("xyz");
     });
+    // let the paste loop finish (button re-enabled) so its final setState can't outlive jsdom
+    await waitFor(() =>
+      expect((screen.getByTestId("screen-paste") as HTMLButtonElement).disabled).toBe(false),
+    );
   });
 });

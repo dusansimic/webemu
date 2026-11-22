@@ -5,5 +5,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  test: { name: "web", environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"], maxWorkers: 10 },
+  test: {
+    name: "web",
+    environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"],
+    maxWorkers: process.env.CI ? undefined : 10,
+  },
 });

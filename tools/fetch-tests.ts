@@ -22,11 +22,17 @@ const CONCURRENCY = 10;
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, ".cache", "singlestep", undefinedSet ? "8088-undefined" : "8088");
 
+// GITHUB_TOKEN (set in CI) lifts the 60 req/h unauthenticated API limit shared by runner IPs.
+// Only sent to api.github.com, never to raw downloads or redirect targets.
 const headers = { "User-Agent": "webemu-fetch-tests" };
+const apiHeaders: Record<string, string> = process.env.GITHUB_TOKEN
+  ? { ...headers, Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+  : headers;
 
 function httpGet(url: string, redirects = 5): Promise<import("node:http").IncomingMessage> {
   return new Promise((resolve, reject) => {
-    get(url, { headers }, (res) => {
+    const h = new URL(url).hostname === "api.github.com" ? apiHeaders : headers;
+    get(url, { headers: h }, (res) => {
       const loc = res.headers.location;
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && loc) {
         res.resume();
