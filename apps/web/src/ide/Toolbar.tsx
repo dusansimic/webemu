@@ -33,6 +33,7 @@ import { PANELS } from "@/panels";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { DownloadMenu } from "./DownloadMenu";
 import { SettingsDialog } from "./SettingsDialog";
 
 function ToolButton(props: {
@@ -209,6 +210,7 @@ export function Toolbar() {
 
       <div className="ml-auto flex items-center gap-2">
         <StatusBadge />
+        <DownloadMenu />
         <SettingsDialog />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

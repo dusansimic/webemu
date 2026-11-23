@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
-import { BookOpen, FolderOpen, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { BookOpen, FileArchive, FolderOpen, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { SettingsDialog } from "@/ide/SettingsDialog";
 import { archById, availableArchs, defaultArchId } from "@/lib/arch";
+import { downloadBytes, sanitizeFileName, zipProject } from "@/lib/download";
 import { type SampleDef, sampleArchIds, samplesFor } from "@/lib/samples";
 import { readStorage, writeStorage } from "@/lib/storage";
 import type { ProjectRecord } from "@/persistence/types";
@@ -307,6 +308,21 @@ export function ProjectsPage() {
                 <Link to={`/p/${p.id}`}>
                   <FolderOpen />
                 </Link>
+              </Button>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Download ${p.name} as zip`}
+                title="Download .zip"
+                onClick={() =>
+                  downloadBytes(
+                    `${sanitizeFileName(p.name) || "project"}.zip`,
+                    zipProject(p.files),
+                    "application/zip",
+                  )
+                }
+              >
+                <FileArchive />
               </Button>
               <Button
                 size="icon-sm"
