@@ -60,7 +60,9 @@ export function DockLayout() {
   }, [resetNonce]);
 
   return (
-    <div className="min-h-0 flex-1">
+    // `isolate` confines dockview's internal z-indexes (sash z-99, DnD 9999)
+    // so Radix portals (z-50) stay on top.
+    <div className="isolate min-h-0 flex-1">
       <DockviewReact
         className="dockview-theme-dark dockview-theme-webemu"
         components={components}
