@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { downloadItem, flat, programChunks } from "./download-helpers";
 import { screenRows, setDelay, shot, status } from "./helpers";
 
 /** Projects page -> "Open sample" -> the MOS 6502 sample with this id. */
@@ -46,4 +47,18 @@ test("(6502-c) hello runs to halt and prints on the screen", async ({ page }) =>
   await expect(status(page)).toContainText("halted");
   await expect.poll(async () => (await screenRows(page))[0]).toBe("Hello, 6502!");
   await shot(page, "6502-hello");
+});
+
+test("(6502-d) .prg starts with the load address and .bin is the raw image", async ({ page }) => {
+  await openSample6502(page, "hello");
+  await page.keyboard.press("F5");
+  await expect(status(page)).toContainText("paused");
+  const prg = await downloadItem(page, "dl-bin-prg");
+  const bin = await downloadItem(page, "dl-bin-bin");
+  const { base, bytes } = flat(await programChunks(page));
+  expect(prg.name).toMatch(/\.prg$/);
+  expect(prg.bytes[0]).toBe(base & 0xff);
+  expect(prg.bytes[1]).toBe(base >> 8);
+  expect(Array.from(prg.bytes.slice(2))).toEqual(Array.from(bytes));
+  expect(Array.from(bin.bytes)).toEqual(Array.from(bytes));
 });
