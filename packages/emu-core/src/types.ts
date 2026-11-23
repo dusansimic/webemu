@@ -146,6 +146,16 @@ export interface SyntaxDescriptor {
   stringDelimiters?: string[];
 }
 
+export interface BinaryArtifact {
+  /** Extension without dot, e.g. "com", "exe", "bin", "prg". Caller builds the full name. */
+  ext: string;
+  /** Short menu label, e.g. "COM executable", "Commodore PRG". */
+  label: string;
+  /** "application/octet-stream" unless a better one exists. */
+  mime: string;
+  bytes: Uint8Array;
+}
+
 export interface AssemblerDialect {
   id: string;
   name: string;
@@ -153,6 +163,8 @@ export interface AssemblerDialect {
   syntax: SyntaxDescriptor;
   templates: { id: string; name: string; source: string }[];
   assemble(input: AssembleInput): AssembledProgram;
+  /** Downloadable images for a successfully assembled program. Omit = no binary download. */
+  exportBinary?(program: AssembledProgram): BinaryArtifact[];
 }
 
 // ─────────────────────────────── disassembler ───────────────────────────────

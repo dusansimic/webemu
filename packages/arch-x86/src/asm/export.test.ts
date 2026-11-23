@@ -110,3 +110,56 @@ describe("toComFile / toBinFile", () => {
     expect(Array.from(toBinFile(b))).toEqual([0x90, 0xf4]);
   });
 });
+
+describe("exportBinary dispatch", () => {
+  const arts = (src: string) => x86EmuDialect.exportBinary?.(asm(src)) ?? [];
+
+  it("com -> .com equal to toComFile", () => {
+    const src = "#MAKE_COM#\nORG 100h\nmov ax, 1\nret\n";
+    const [a] = arts(src);
+    expect(arts(src)).toHaveLength(1);
+    expect(a?.ext).toBe("com");
+    expect([...(a?.bytes ?? [])]).toEqual([...toComFile(asm(src))]);
+  });
+
+  it("bin -> .bin", () => {
+    const [a] = arts("#MAKE_BIN#\nmov ax, 1\n");
+    expect(a?.ext).toBe("bin");
+  });
+
+  it("exe -> .exe that round-trips through parseMz + relocateMz", () => {
+    const prog = asm(EXE_SRC);
+    const [a] = x86EmuDialect.exportBinary?.(prog) ?? [];
+    expect(a?.ext).toBe("exe");
+    const mz = parseMz(a?.bytes as Uint8Array);
+    expect(mz).toBeDefined();
+    if (!mz) return;
+    const startSeg = (((prog.metadata?.loadSegment as number) ?? 0x0700) + 0x10) & 0xffff;
+    const base = startSeg * 16;
+    const out = relocateMz(mz, startSeg);
+    for (const c of prog.chunks) {
+      const at = c.loadAddr - base;
+      if (at < 0) continue;
+      expect([...out.subarray(at, at + c.bytes.length)]).toEqual([...c.bytes]);
+    }
+  });
+
+  it("boot -> padded to 512 without injecting 55AA, label notes the missing signature", () => {
+    const [a] = arts("#MAKE_BOOT#\nmov ax, 1\n");
+    expect(a?.ext).toBe("bin");
+    expect(a?.bytes.length).toBe(512);
+    expect(a?.bytes[510]).toBe(0);
+    expect(a?.label).toMatch(/^Boot sector/);
+    expect(a?.label).toContain("55AA");
+  });
+
+  it("boot with signature has a plain label", () => {
+    const [a] = arts("#MAKE_BOOT#\nmov ax, 1\ndb 507 dup (0)\ndw 0AA55h\n");
+    expect(a?.bytes.length).toBe(512);
+    expect(a?.label).toBe("Boot sector");
+  });
+
+  it("returns [] on errors", () => {
+    expect(arts("#MAKE_COM#\nbogus ax\n")).toEqual([]);
+  });
+});

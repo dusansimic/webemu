@@ -261,6 +261,15 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
   diagnostics: Diagnostic[];     <span class="c">// { severity, file, line, col, message }</span>
 }
 
+<span class="k">export interface</span> <span class="t">AssemblerDialect</span> {
+  id: string; name: string; fileExtension: string; syntax: SyntaxDescriptor;
+  templates: { id: string; name: string; source: string }[];
+  assemble(input: AssembleInput): AssembledProgram;
+  exportBinary?(p: AssembledProgram): BinaryArtifact[];   <span class="c">// downloadable images; [] on errors (x86: com|exe|bin, 6502: bin+prg)</span>
+}
+<span class="k">export interface</span> <span class="t">BinaryArtifact</span> { ext: string; label: string; mime: string; bytes: Uint8Array }  <span class="c">// UI builds "&lt;entry stem&gt;.&lt;ext&gt;"</span>
+<span class="c">// helpers: flatImage(program) → { base, bytes }; formatListing(program) → .lst text (CRLF, symbol appendix)</span>
+
 <span class="k">export interface</span> <span class="t">Disassembler</span> {
   decode(bus: ReadOnlyBus, addr: number, ctx?: DecodeCtx): DecodedInstr;  <span class="c">// { addr, len, bytes, mnemonic, operands, text, flow: next|jump|call|ret|int, target? }</span>
 }

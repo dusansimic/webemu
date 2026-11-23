@@ -1,6 +1,7 @@
 import type { AssembleInput, AssemblerDialect } from "@webemu/emu-core";
 import { DIALECT_6502_ID } from "../ids";
 import { assemble6502 } from "./assembler";
+import { export6502 } from "./export";
 import { syntax6502 } from "./syntax";
 import { templates6502 } from "./templates";
 
@@ -12,4 +13,5 @@ export const ca65LiteDialect: AssemblerDialect = {
   syntax: syntax6502,
   templates: templates6502,
   assemble: (input: AssembleInput) => assemble6502(input, DIALECT_6502_ID),
+  exportBinary: export6502,
 };

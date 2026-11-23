@@ -1,6 +1,7 @@
 import type { AssembleInput, AssemblerDialect } from "@webemu/emu-core";
 import { x86SyntaxDescriptor } from "../syntax";
 import { x86Templates } from "../templates";
+import { exportX86 } from "./artifacts";
 import { assembleX86 } from "./assembler";
 
 export const X86_DIALECT_ID = "emu8086";
@@ -13,4 +14,5 @@ export const x86EmuDialect: AssemblerDialect = {
   syntax: x86SyntaxDescriptor,
   templates: x86Templates,
   assemble: (input: AssembleInput) => assembleX86(input, X86_DIALECT_ID),
+  exportBinary: exportX86,
 };
