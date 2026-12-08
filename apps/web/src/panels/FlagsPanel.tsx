@@ -44,8 +44,10 @@ export function FlagsPanel() {
                 }}
                 className={cn(
                   "flex w-10 shrink-0 flex-col items-center rounded-md border bg-card py-0.5 font-mono",
-                  val === 1 && "border-emerald-500/60 bg-emerald-500/15 text-emerald-300",
-                  changed && "border-amber-500/70 bg-amber-500/20 text-amber-200",
+                  val === 1 &&
+                    "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                  changed &&
+                    "border-amber-500/70 bg-amber-500/20 text-amber-700 dark:text-amber-200",
                 )}
               >
                 <span className="text-xs font-semibold">{f.id}</span>

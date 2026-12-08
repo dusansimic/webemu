@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { THEMES, type ThemePref } from "@/lib/theme";
 import {
   ACCENTS,
   type Accent,
@@ -53,6 +54,7 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
       showLinearAddresses: current.showLinearAddresses,
       followPc: current.followPc,
       accent: current.accent,
+      theme: current.theme,
     } satisfies Settings,
     onSubmit: ({ value }) => {
       useSettingsStore.getState().update(value);
@@ -72,6 +74,7 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
             showLinearAddresses: s.showLinearAddresses,
             followPc: s.followPc,
             accent: s.accent,
+            theme: s.theme,
           });
         }
         setOpen(o);
@@ -190,6 +193,30 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
                   checked={field.state.value}
                   onChange={(e) => field.handleChange(e.target.checked)}
                 />
+              </Row>
+            )}
+          </form.Field>
+
+          <form.Field name="theme">
+            {(field) => (
+              <Row label="Theme">
+                <fieldset className="flex overflow-hidden rounded-md border" aria-label="Theme">
+                  {THEMES.map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      aria-pressed={field.state.value === t.value}
+                      className={
+                        field.state.value === t.value
+                          ? "bg-primary px-3 py-1 text-xs text-primary-foreground"
+                          : "px-3 py-1 text-xs hover:bg-accent"
+                      }
+                      onClick={() => field.handleChange(t.value as ThemePref)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </fieldset>
               </Row>
             )}
           </form.Field>

@@ -181,7 +181,7 @@ export function VariablesPanel() {
                   data-changed={changed ? "true" : undefined}
                   className={cn(
                     "cursor-default border-b border-border/40 align-top hover:bg-accent/40",
-                    changed && "bg-amber-500/15 text-amber-200",
+                    changed && "bg-amber-500/15 text-amber-700 dark:text-amber-200",
                   )}
                   onClick={() => select(r)}
                 >

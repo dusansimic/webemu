@@ -56,7 +56,8 @@ export function RegistersPanel() {
                     title={desc.description ?? desc.name}
                     className={cn(
                       "flex min-w-[5.5rem] items-center gap-2 rounded-md border bg-card px-2 py-1",
-                      changed && "border-amber-500/70 bg-amber-500/15 text-amber-200",
+                      changed &&
+                        "border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-200",
                       selected === id && "ring-1 ring-ring",
                     )}
                   >

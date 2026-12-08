@@ -1,5 +1,13 @@
 import { create } from "zustand";
 import { readJson, writeJson } from "@/lib/storage";
+import {
+  applyTheme,
+  resolveTheme,
+  subscribeSystemTheme,
+  systemPrefersDark,
+  THEMES,
+  type ThemePref,
+} from "@/lib/theme";
 
 export type Accent = "neutral" | "blue" | "emerald";
 export const ACCENTS: { value: Accent; label: string }[] = [
@@ -18,6 +26,8 @@ export interface Settings {
   /** Disassembly panel follows the PC by default. */
   followPc: boolean;
   accent: Accent;
+  /** Light, dark or follow the OS. */
+  theme: ThemePref;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showLinearAddresses: false,
   followPc: true,
   accent: "neutral",
+  theme: "system",
 };
 
 export const FONT_SIZE_RANGE = { min: 10, max: 24 } as const;
@@ -51,12 +62,25 @@ export function sanitizeSettings(raw: unknown): Settings {
     accent: ACCENTS.some((a) => a.value === o.accent)
       ? (o.accent as Accent)
       : DEFAULT_SETTINGS.accent,
+    theme: THEMES.some((t) => t.value === o.theme)
+      ? (o.theme as ThemePref)
+      : DEFAULT_SETTINGS.theme,
   };
 }
+
+let stopSystemWatch: (() => void) | null = null;
 
 /** Push settings that are CSS-driven onto the document. */
 export function applySettings(s: Settings): void {
   if (typeof document === "undefined") return;
+  applyTheme(resolveTheme(s.theme, systemPrefersDark()));
+  stopSystemWatch?.();
+  stopSystemWatch = null;
+  if (s.theme === "system") {
+    stopSystemWatch = subscribeSystemTheme(() =>
+      applyTheme(resolveTheme("system", systemPrefersDark())),
+    );
+  }
   const root = document.documentElement;
   root.style.setProperty("--editor-font-size", `${s.fontSize}px`);
   if (s.accent === "neutral") root.removeAttribute("data-accent");

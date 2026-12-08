@@ -173,7 +173,7 @@ export function StackPanel() {
                     "border-b border-border/40",
                     isSp && "bg-primary/10",
                     slot.k < 0 && "text-muted-foreground",
-                    changed && "bg-amber-500/15 text-amber-200",
+                    changed && "bg-amber-500/15 text-amber-700 dark:text-amber-200",
                   )}
                 >
                   <td

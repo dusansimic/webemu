@@ -65,7 +65,7 @@ function Digit({ byte, index }: { byte: number; index: number }) {
           points={SEG_POINTS[n]}
           data-seg={n}
           data-on={lit[n]}
-          className={lit[n] ? "fill-amber-400" : "fill-muted"}
+          className={lit[n] ? "fill-amber-500 dark:fill-amber-400" : "fill-muted"}
         />
       ))}
       <circle
@@ -74,7 +74,7 @@ function Digit({ byte, index }: { byte: number; index: number }) {
         r="3"
         data-seg="dp"
         data-on={lit.dp}
-        className={lit.dp ? "fill-amber-400" : "fill-muted"}
+        className={lit.dp ? "fill-amber-500 dark:fill-amber-400" : "fill-muted"}
       />
     </svg>
   );
@@ -116,7 +116,10 @@ function Switches({ id, view }: { id: string; view: SwitchesViewLike }) {
               )}
             >
               <div
-                className={cn("h-3 w-full rounded-[2px]", on ? "bg-emerald-400" : "bg-zinc-500")}
+                className={cn(
+                  "h-3 w-full rounded-[2px]",
+                  on ? "bg-emerald-600 dark:bg-emerald-400" : "bg-zinc-400 dark:bg-zinc-500",
+                )}
               />
             </button>
             <span className="font-mono text-[10px] text-muted-foreground">{b}</span>
