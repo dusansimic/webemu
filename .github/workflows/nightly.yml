@@ -15,9 +15,9 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+      - uses: jdx/mise-action@v5
       - uses: ./.github/actions/singlestep
-      - name: Run full test suite
-        run: pnpm test
+      - name: Run full integration suite
+        run: mise run test:integration
         env:
           SST_ALL: "1"
