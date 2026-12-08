@@ -19,6 +19,8 @@ export const ACCENTS: { value: Accent; label: string }[] = [
 export interface Settings {
   /** Editor font size in px. */
   fontSize: number;
+  /** Editor tab width in columns. */
+  tabSize: number;
   /** Memory panel starts in linear-address mode instead of SEG:OFF. */
   showLinearAddresses: boolean;
   /** Disassembly panel follows the PC by default. */
@@ -30,6 +32,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   fontSize: 13,
+  tabSize: 8,
   showLinearAddresses: false,
   followPc: true,
   accent: "neutral",
@@ -37,16 +40,20 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const FONT_SIZE_RANGE = { min: 10, max: 24 } as const;
+export const TAB_SIZE_RANGE = { min: 1, max: 16 } as const;
 const KEY = "webemu.settings.v1";
+
+function clampInt(v: unknown, range: { min: number; max: number }, fallback: number): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) return fallback;
+  return Math.min(range.max, Math.max(range.min, Math.round(v)));
+}
 
 /** Merge untrusted stored data over the defaults, dropping invalid fields. */
 export function sanitizeSettings(raw: unknown): Settings {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const size = typeof o.fontSize === "number" && Number.isFinite(o.fontSize) ? o.fontSize : NaN;
   return {
-    fontSize: Number.isNaN(size)
-      ? DEFAULT_SETTINGS.fontSize
-      : Math.min(FONT_SIZE_RANGE.max, Math.max(FONT_SIZE_RANGE.min, Math.round(size))),
+    fontSize: clampInt(o.fontSize, FONT_SIZE_RANGE, DEFAULT_SETTINGS.fontSize),
+    tabSize: clampInt(o.tabSize, TAB_SIZE_RANGE, DEFAULT_SETTINGS.tabSize),
     showLinearAddresses:
       typeof o.showLinearAddresses === "boolean"
         ? o.showLinearAddresses

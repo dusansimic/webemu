@@ -7,11 +7,12 @@ import {
   completionKeymap,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, indentOnInput } from "@codemirror/language";
+import { bracketMatching, indentOnInput, indentUnit } from "@codemirror/language";
 import { type Diagnostic as CmDiagnostic, lintGutter } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import {
   Compartment,
+  EditorState,
   type Extension,
   RangeSetBuilder,
   StateEffect,
@@ -265,7 +266,16 @@ export function createCompletionSource(
 
 // ─────────────────────────────────── bundle ──────────────────────────────────
 
+export const tabSizeCompartment = new Compartment();
+
+/** Tab width in columns; indentation uses real tab characters. */
+export function tabSizeExtension(n: number): Extension {
+  return [EditorState.tabSize.of(n), indentUnit.of("\t")];
+}
+
 export interface EditorHooks {
+  /** Tab width in columns. */
+  tabSize: number;
   desc: SyntaxDescriptor;
   /** Initial resolved theme. */
   dark: boolean;
@@ -305,6 +315,7 @@ export function createEditorExtensions(h: EditorHooks): Extension[] {
     ]),
     editorTheme,
     editorDarkExtension(h.dark),
+    tabSizeCompartment.of(tabSizeExtension(h.tabSize)),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) h.onChange(u.state.doc.toString());
       if (u.selectionSet || u.docChanged) {
