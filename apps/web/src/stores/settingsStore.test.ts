@@ -13,3 +13,11 @@ test("sanitize keeps valid values, clamps and defaults the rest", () => {
     DEFAULT_SETTINGS,
   );
 });
+
+test("sanitize validates the theme preference", () => {
+  expect(DEFAULT_SETTINGS.theme).toBe("system");
+  expect(sanitizeSettings({ theme: "light" }).theme).toBe("light");
+  expect(sanitizeSettings({ theme: "dark" }).theme).toBe("dark");
+  expect(sanitizeSettings({ theme: "solarized" }).theme).toBe("system");
+  expect(sanitizeSettings({ theme: 3 }).theme).toBe("system");
+});
