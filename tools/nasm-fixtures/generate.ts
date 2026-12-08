@@ -2,10 +2,11 @@
  * Generates `packages/arch-x86/src/asm/__fixtures__/nasm.json` by assembling every corpus entry
  * with a local NASM (`bits 16`, `org 0x100`, flat binary).
  *
- *   node --experimental-strip-types tools/nasm-fixtures/generate.ts
+ *   mise run nasm:fixtures
  *
- * NASM lookup order: $NASM, `.cache/nasm-env/bin/nasm` (conda: `conda create -p .cache/nasm-env
- * -c conda-forge nasm`), `nasm` on PATH. Entries with hand-verified `bytes` skip NASM.
+ * NASM is provided by mise (`conda:nasm` in mise.nasm.toml, activated by `mise --env nasm`).
+ * Lookup order: $NASM, `nasm` on PATH, legacy `.cache/nasm-env/bin/nasm` as a fallback.
+ * Entries with hand-verified `bytes` skip NASM.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -14,11 +15,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { corpus, DATA_NASM, DATA_OURS, toNasm } from "./corpus.ts";
 
+function onPath(): boolean {
+  try {
+    execFileSync("nasm", ["-v"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const candidates = [process.env.NASM, join(root, ".cache/nasm-env/bin/nasm"), "nasm"].filter(
-  (x): x is string => !!x,
-);
-const nasm = candidates.find((c) => c === "nasm" || existsSync(c)) ?? "nasm";
+const legacy = join(root, ".cache/nasm-env/bin/nasm");
+const nasm = process.env.NASM ?? (existsSync(legacy) && !onPath() ? legacy : "nasm");
 const version = execFileSync(nasm, ["-v"], { encoding: "utf8" }).trim();
 
 const dir = mkdtempSync(join(tmpdir(), "nasm-fixtures-"));

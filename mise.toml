@@ -1,0 +1,146 @@
+min_version = "2026.11.0"
+
+[settings]
+experimental = true # daemons
+lockfile = true
+
+[tools]
+node = "26.14.0"
+pnpm = "11.29.0"
+actionlint = "1.7.12"
+# NASM (conda) is not here: it is only needed by `nasm:fixtures`, so it lives in mise.nasm.toml
+# and CI does not install it. See README.
+
+[env]
+_.path = ["{{config_root}}/node_modules/.bin"]
+
+# Worktree-safe ports: base derived from the checkout path, so worktrees do not collide.
+# Override in `.env` or `mise.local.toml` (both gitignored). `.env` is loaded first; every
+# value below keeps a value that is already set.
+_.file = { path = ".env", redact = false }
+WEBEMU_PORT_BASE = "{{ env.WEBEMU_PORT_BASE | default(value=20000 + (config_root | hash(len=4) | int(base=16) % 2000) * 4) }}"
+WEBEMU_WEB_PORT = "{{ env.WEBEMU_WEB_PORT | default(value=env.WEBEMU_PORT_BASE | int) }}"
+WEBEMU_E2E_PORT = "{{ env.WEBEMU_E2E_PORT | default(value=env.WEBEMU_PORT_BASE | int + 1) }}"
+WEBEMU_E2E_PROD_PORT = "{{ env.WEBEMU_E2E_PROD_PORT | default(value=env.WEBEMU_PORT_BASE | int + 2) }}"
+WEBEMU_PREVIEW_PORT = "{{ env.WEBEMU_PREVIEW_PORT | default(value=env.WEBEMU_PORT_BASE | int + 3) }}"
+
+# ---------------------------------------------------------------- tasks
+
+[tasks.install]
+description = "Install JS dependencies (pnpm, frozen lockfile)"
+run = "pnpm install --frozen-lockfile"
+sources = ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", "apps/*/package.json", "packages/*/package.json"]
+outputs = ["node_modules/.modules.yaml"]
+
+[tasks.dev]
+description = "Vite dev server on $WEBEMU_WEB_PORT"
+depends = ["install"]
+run = "pnpm --filter @webemu/web dev"
+
+[tasks."dev:all"]
+description = "Dev server + vitest watch + tsc watch in parallel"
+depends = ["install", "dev", "dev:test", "dev:typecheck"]
+
+[tasks."dev:test"]
+description = "Vitest watch mode (unit projects)"
+hide = true
+depends = ["install"]
+run = "vitest --project 'unit:*'"
+
+[tasks."dev:typecheck"]
+description = "tsc -b in watch mode"
+hide = true
+depends = ["install"]
+run = "tsc -b --watch --preserveWatchOutput"
+
+[tasks.build]
+description = "Production build of apps/web"
+depends = ["install"]
+run = "pnpm --filter @webemu/web build"
+
+[tasks.lint]
+description = "Biome check and actionlint"
+depends = ["install"]
+run = ["biome check .", "actionlint"]
+
+[tasks.format]
+description = "Format and autofix with Biome"
+depends = ["install"]
+run = "biome check --write ."
+
+[tasks.typecheck]
+description = "tsc -b (project references)"
+depends = ["install"]
+run = "tsc -b"
+
+[tasks.test]
+description = "All vitest tiers (unit, integration)"
+depends = ["test:unit", "test:integration"]
+
+[tasks."test:unit"]
+description = "Unit tests (*.test.ts)"
+depends = ["install"]
+run = "vitest run --project 'unit:*'"
+
+[tasks."test:integration"]
+description = "Integration tests (*.int.test.ts); set SST_ALL=1 for full SingleStepTests"
+depends = ["install"]
+run = "vitest run --project 'integration:*'"
+
+[tasks."test:e2e"]
+description = "Playwright e2e tests (chromium on dev server + chromium-prod smoke on vite preview)"
+depends = ["install"]
+run = "pnpm --filter @webemu/web e2e"
+
+[tasks."e2e:install"]
+description = "Install Playwright chromium (with system deps when run as root or in CI)"
+depends = ["install"]
+run = "pnpm --filter @webemu/web exec playwright install --with-deps chromium"
+
+[tasks.fetch-tests]
+description = "Download SingleStepTests suites (8088, 6502) into .cache/singlestep"
+depends = ["install"]
+run = [
+  "node --experimental-strip-types tools/fetch-tests.ts",
+  "node --experimental-strip-types tools/fetch-tests-6502.ts",
+]
+
+[tasks."nasm:fixtures"]
+description = "Regenerate NASM golden fixtures (uses nasm from the `nasm` mise env)"
+run = "mise --env nasm exec -- node --experimental-strip-types tools/nasm-fixtures/generate.ts"
+
+[tasks.bench]
+description = "Debugger throughput benchmark (leaves two cores free)"
+depends = ["install"]
+run = "taskset -c 0-$(( $(nproc) - 3 )) node --experimental-transform-types --no-warnings --import ./tools/bench/register.mjs tools/bench/debugger.bench.ts"
+
+[tasks.preview]
+description = "Build, then serve dist in an nginx container on $WEBEMU_PREVIEW_PORT (stop: mise daemons stop preview)"
+depends = ["build"]
+run = "mise daemons start preview && echo \"preview: http://localhost:$WEBEMU_PREVIEW_PORT\""
+
+[tasks."cf:preview"]
+description = "Build and run the Cloudflare Workers preview (wrangler dev)"
+depends = ["install"]
+run = "pnpm --filter @webemu/web cf:preview"
+
+[tasks."cf:deploy"]
+description = "Build and deploy to Cloudflare (needs CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID)"
+depends = ["install"]
+run = "pnpm --filter @webemu/web cf:deploy"
+
+[tasks.ci]
+description = "Local pre-push gate: lint, typecheck, unit tests, build"
+depends = ["lint", "typecheck", "test:unit", "build"]
+
+# ---------------------------------------------------------------- daemons
+
+[daemons.web]
+run = "exec pnpm --filter @webemu/web dev"
+ready_cmd = "curl -sf http://localhost:$WEBEMU_WEB_PORT/ -o /dev/null"
+
+# Container engine: docker by default, `CONTAINER_ENGINE=podman` to switch. Container name is
+# per worktree. `exec` makes the engine the daemon process, so stop removes the container (--rm).
+[daemons.preview]
+run = "exec ${CONTAINER_ENGINE:-docker} run --rm --name webemu-preview-$WEBEMU_PORT_BASE -p $WEBEMU_PREVIEW_PORT:80 -v ./apps/web/dist:/usr/share/nginx/html:ro,Z -v ./tools/preview/nginx.conf:/etc/nginx/conf.d/default.conf:ro,Z docker.io/library/nginx:1.30.8-alpine"
+ready_cmd = "curl -sf http://localhost:$WEBEMU_PREVIEW_PORT/ -o /dev/null"

@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!docs", "!apps/web/src/components/ui"]
+    "includes": ["**", "!apps/web/src/components/ui"]
   },
   "formatter": {
     "enabled": true,

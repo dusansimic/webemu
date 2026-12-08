@@ -24,3 +24,8 @@ playwright/.cache
 .DS_Store
 *.log
 .idea
+
+# mise
+mise.local.toml
+mise.*.local.toml
+.mise/

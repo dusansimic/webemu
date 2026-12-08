@@ -2,19 +2,7 @@
   "name": "webemu",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.16.0",
-  "scripts": {
-    "dev": "pnpm --filter @webemu/web dev",
-    "build": "pnpm --filter @webemu/web build",
-    "lint": "biome check .",
-    "format": "biome check --write .",
-    "typecheck": "tsc -b",
-    "test": "vitest run",
-    "fetch-tests": "node --experimental-strip-types tools/fetch-tests.ts",
-    "fetch-tests:6502": "node --experimental-strip-types tools/fetch-tests-6502.ts",
-    "cf:deploy": "pnpm --filter @webemu/web cf:deploy",
-    "cf:preview": "pnpm --filter @webemu/web cf:preview"
-  },
+  "packageManager": "pnpm@11.29.0",
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@types/node": "26.6.6",
