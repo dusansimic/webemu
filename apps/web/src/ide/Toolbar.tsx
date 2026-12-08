@@ -35,6 +35,7 @@ import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { DownloadMenu } from "./DownloadMenu";
 import { SettingsDialog } from "./SettingsDialog";
+import { ThemeToggle } from "./ThemeToggle";
 
 function ToolButton(props: {
   label: string;
@@ -65,11 +66,11 @@ function ToolButton(props: {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  running: "border-emerald-500/60 text-emerald-300",
-  paused: "border-sky-500/60 text-sky-300",
-  halted: "border-zinc-500/60 text-zinc-300",
-  faulted: "border-red-500/60 text-red-300",
-  "waiting-input": "border-amber-500/60 text-amber-300",
+  running: "border-emerald-500/60 text-emerald-700 dark:text-emerald-300",
+  paused: "border-sky-500/60 text-sky-700 dark:text-sky-300",
+  halted: "border-zinc-500/60 text-zinc-700 dark:text-zinc-300",
+  faulted: "border-red-500/60 text-red-700 dark:text-red-300",
+  "waiting-input": "border-amber-500/60 text-amber-700 dark:text-amber-300",
   idle: "text-muted-foreground",
 };
 
@@ -87,7 +88,7 @@ export function StatusBadge() {
         {snapshot ? ` · ${snapshot.steps} steps` : ""}
       </Badge>
       {stale && (
-        <Badge variant="outline" className="border-amber-500/60 text-amber-300">
+        <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-300">
           stale
         </Badge>
       )}
@@ -211,6 +212,7 @@ export function Toolbar() {
       <div className="ml-auto flex items-center gap-2">
         <StatusBadge />
         <DownloadMenu />
+        <ThemeToggle />
         <SettingsDialog />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

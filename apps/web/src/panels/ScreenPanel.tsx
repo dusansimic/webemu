@@ -145,7 +145,7 @@ export function ScreenPanel() {
         {waiting && (
           <span
             data-testid="screen-waiting"
-            className="animate-pulse rounded-full bg-amber-500/20 px-2 py-0.5 font-medium text-amber-300"
+            className="animate-pulse rounded-full bg-amber-500/20 px-2 py-0.5 font-medium text-amber-800 dark:text-amber-300"
           >
             waiting for input
             <span className="ml-1 font-normal opacity-80">· click the screen and type</span>

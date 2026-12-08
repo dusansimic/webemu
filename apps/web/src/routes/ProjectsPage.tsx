@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { SettingsDialog } from "@/ide/SettingsDialog";
+import { ThemeToggle } from "@/ide/ThemeToggle";
 import { archById, availableArchs, defaultArchId } from "@/lib/arch";
 import { downloadBytes, sanitizeFileName, zipProject } from "@/lib/download";
 import { type SampleDef, sampleArchIds, samplesFor } from "@/lib/samples";
@@ -266,6 +267,7 @@ export function ProjectsPage() {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          <ThemeToggle variant="outline" />
           <SettingsDialog iconOnly={false} />
           <NewProjectDialog
             onCreate={async (input) => {

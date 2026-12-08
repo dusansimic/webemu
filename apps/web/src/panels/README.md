@@ -60,3 +60,10 @@ removeMemoryWatch("memory:main"); // on unmount
 Vitest + Testing Library. Stores are tested against an in-process `EmulatorService`
 (`src/test/harness.tsx`, `createHarness()`); panel tests seed `useProjectStore` / `useSessionStore` with
 `setState` and mock actions.
+
+## Colors
+
+Panels must work in light and dark themes. Prefer semantic tokens (`bg-background`, `text-foreground`,
+`text-muted-foreground`, `bg-muted`, `border-border`). When you need a palette color, give a light
+default and a `dark:` variant (for example `text-amber-700 dark:text-amber-200`). Use shades 600-800 for
+light text. The emulated screen canvas stays black in both themes.

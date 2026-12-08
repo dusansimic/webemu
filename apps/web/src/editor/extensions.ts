@@ -7,10 +7,17 @@ import {
   completionKeymap,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { bracketMatching, indentOnInput } from "@codemirror/language";
+import { bracketMatching, indentOnInput, indentUnit } from "@codemirror/language";
 import { type Diagnostic as CmDiagnostic, lintGutter } from "@codemirror/lint";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { type Extension, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
+import {
+  Compartment,
+  EditorState,
+  type Extension,
+  RangeSetBuilder,
+  StateEffect,
+  StateField,
+} from "@codemirror/state";
 import {
   Decoration,
   drawSelection,
@@ -135,67 +142,98 @@ export const addressGutter: Extension = gutter({
 
 // ─────────────────────────────────── theme ───────────────────────────────────
 
-export const editorTheme = EditorView.theme(
-  {
-    "&": {
-      height: "100%",
-      color: "var(--foreground)",
-      backgroundColor: "var(--background)",
-      fontSize: "var(--editor-font-size, 13px)",
-    },
-    "&.cm-focused": { outline: "none" },
-    ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" },
-    ".cm-content": { caretColor: "var(--foreground)" },
-    ".cm-cursor": { borderLeftColor: "var(--foreground)" },
-    ".cm-gutters": {
-      backgroundColor: "var(--background)",
-      color: "var(--muted-foreground)",
-      border: "none",
-    },
-    ".cm-activeLine": { backgroundColor: "oklch(1 0 0 / 5%)" },
-    ".cm-activeLineGutter": { backgroundColor: "oklch(1 0 0 / 5%)" },
-    "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
-      { backgroundColor: "oklch(0.55 0.1 250 / 40%)" },
-    ".cm-current-instr": {
-      backgroundColor: "oklch(0.8 0.15 85 / 22%)",
-      boxShadow: "inset 3px 0 0 oklch(0.8 0.15 85)",
-    },
-    ".cm-current-instr-site": { backgroundColor: "oklch(0.8 0.15 85 / 10%)" },
-    ".cm-macro-call": { backgroundColor: "oklch(0.7 0.12 300 / 12%)" },
-    ".cm-bp-gutter": { width: "16px", cursor: "pointer" },
-    ".cm-bp-gutter .cm-gutterElement": {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    ".cm-bp-dot": {
-      display: "inline-block",
-      width: "10px",
-      height: "10px",
-      borderRadius: "50%",
-      backgroundColor: "oklch(0.63 0.24 27)",
-    },
-    ".cm-bp-gutter .cm-gutterElement:hover:not(:has(.cm-bp-dot))::after": {
-      content: '""',
-      width: "10px",
-      height: "10px",
-      borderRadius: "50%",
-      backgroundColor: "oklch(0.63 0.24 27 / 30%)",
-    },
-    ".cm-addr-gutter": { fontSize: "11px", color: "var(--muted-foreground)", minWidth: "4.5em" },
-    ".cm-addr-gutter .cm-gutterElement": { padding: "0 6px", textAlign: "right" },
-    ".cm-tooltip": {
-      backgroundColor: "var(--popover)",
-      color: "var(--popover-foreground)",
-      border: "1px solid var(--border)",
-    },
-    ".cm-tooltip-autocomplete ul li[aria-selected]": {
-      backgroundColor: "var(--accent)",
-      color: "var(--accent-foreground)",
-    },
+/** Holds `EditorView.darkTheme`; reconfigure it when the app theme changes. */
+export const editorDarkCompartment = new Compartment();
+
+export const editorDarkExtension = (dark: boolean): Extension =>
+  editorDarkCompartment.of(EditorView.darkTheme.of(dark));
+
+export const editorTheme = EditorView.theme({
+  "&": {
+    height: "100%",
+    color: "var(--foreground)",
+    backgroundColor: "var(--background)",
+    fontSize: "var(--editor-font-size, 13px)",
   },
-  { dark: true },
-);
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" },
+  ".cm-content": { caretColor: "var(--foreground)" },
+  ".cm-cursor": { borderLeftColor: "var(--foreground)" },
+  ".cm-gutters": {
+    backgroundColor: "var(--background)",
+    color: "var(--muted-foreground)",
+    border: "none",
+  },
+  ".cm-activeLine": { backgroundColor: "var(--editor-active-line)" },
+  ".cm-activeLineGutter": { backgroundColor: "var(--editor-active-line)" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
+    { backgroundColor: "var(--editor-selection)" },
+  ".cm-current-instr": {
+    backgroundColor: "color-mix(in oklch, var(--editor-current) 22%, transparent)",
+    boxShadow: "inset 3px 0 0 var(--editor-current)",
+  },
+  ".cm-current-instr-site": {
+    backgroundColor: "color-mix(in oklch, var(--editor-current) 10%, transparent)",
+  },
+  ".cm-macro-call": { backgroundColor: "var(--editor-macro)" },
+  ".cm-bp-gutter": { width: "16px", cursor: "pointer" },
+  ".cm-bp-gutter .cm-gutterElement": {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ".cm-bp-dot": {
+    display: "inline-block",
+    width: "10px",
+    height: "10px",
+    borderRadius: "50%",
+    backgroundColor: "var(--editor-breakpoint)",
+  },
+  ".cm-bp-gutter .cm-gutterElement:hover:not(:has(.cm-bp-dot))::after": {
+    content: '""',
+    width: "10px",
+    height: "10px",
+    borderRadius: "50%",
+    backgroundColor: "color-mix(in oklch, var(--editor-breakpoint) 30%, transparent)",
+  },
+  ".cm-addr-gutter": { fontSize: "11px", color: "var(--muted-foreground)", minWidth: "4.5em" },
+  ".cm-addr-gutter .cm-gutterElement": { padding: "0 6px", textAlign: "right" },
+  ".cm-tooltip": {
+    backgroundColor: "var(--popover)",
+    color: "var(--popover-foreground)",
+    border: "1px solid var(--border)",
+  },
+  ".cm-panels": {
+    backgroundColor: "var(--card)",
+    color: "var(--card-foreground)",
+    borderColor: "var(--border)",
+  },
+  ".cm-panels input, .cm-panels button": {
+    color: "var(--foreground)",
+    backgroundColor: "var(--background)",
+    border: "1px solid var(--border)",
+    borderRadius: "4px",
+  },
+  ".cm-panels button": { backgroundImage: "none" },
+  ".cm-searchMatch": {
+    backgroundColor: "color-mix(in oklch, var(--editor-current) 30%, transparent)",
+  },
+  ".cm-searchMatch.cm-searchMatch-selected": {
+    backgroundColor: "color-mix(in oklch, var(--editor-current) 55%, transparent)",
+  },
+  ".cm-selectionMatch": { backgroundColor: "var(--editor-active-line)" },
+  "&.cm-focused .cm-matchingBracket": {
+    backgroundColor: "color-mix(in oklch, var(--editor-selection) 60%, transparent)",
+    outline: "1px solid var(--border)",
+  },
+  "&.cm-focused .cm-nonmatchingBracket": {
+    backgroundColor: "color-mix(in oklch, var(--editor-breakpoint) 30%, transparent)",
+  },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": {
+    backgroundColor: "var(--accent)",
+    color: "var(--accent-foreground)",
+  },
+});
 
 // ─────────────────────────────── autocomplete ────────────────────────────────
 
@@ -228,8 +266,19 @@ export function createCompletionSource(
 
 // ─────────────────────────────────── bundle ──────────────────────────────────
 
+export const tabSizeCompartment = new Compartment();
+
+/** Tab width in columns; indentation uses real tab characters. */
+export function tabSizeExtension(n: number): Extension {
+  return [EditorState.tabSize.of(n), indentUnit.of("\t")];
+}
+
 export interface EditorHooks {
+  /** Tab width in columns. */
+  tabSize: number;
   desc: SyntaxDescriptor;
+  /** Initial resolved theme. */
+  dark: boolean;
   getSymbols: () => readonly AsmSymbol[];
   onToggleBreakpoint: (line: number) => void;
   onChange: (text: string) => void;
@@ -265,6 +314,8 @@ export function createEditorExtensions(h: EditorHooks): Extension[] {
       indentWithTab,
     ]),
     editorTheme,
+    editorDarkExtension(h.dark),
+    tabSizeCompartment.of(tabSizeExtension(h.tabSize)),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) h.onChange(u.state.doc.toString());
       if (u.selectionSet || u.docChanged) {

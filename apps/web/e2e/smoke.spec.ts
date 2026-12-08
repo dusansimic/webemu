@@ -91,3 +91,12 @@ test("(e) deep link to an unknown project route renders the app", async ({ page 
   // unknown project: the app shows its own UI (IDE shell or projects page), never a blank page
   await expect(page.locator("#root *").first()).toBeVisible();
 });
+
+test("(f) theme class follows the colour scheme in the production build", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+});

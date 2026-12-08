@@ -125,14 +125,14 @@ export function createAsmLanguage(desc: SyntaxDescriptor): StreamLanguage<State>
 
 export const asmHighlightStyle = syntaxHighlighting(
   HighlightStyle.define([
-    { tag: t.comment, color: "oklch(0.65 0.04 150)", fontStyle: "italic" },
-    { tag: t.string, color: "oklch(0.8 0.12 70)" },
-    { tag: t.number, color: "oklch(0.78 0.12 200)" },
-    { tag: t.keyword, color: "oklch(0.75 0.15 280)", fontWeight: "600" },
-    { tag: t.special(t.variableName), color: "oklch(0.8 0.13 145)" },
-    { tag: t.meta, color: "oklch(0.75 0.12 25)" },
-    { tag: t.atom, color: "oklch(0.78 0.1 330)" },
-    { tag: t.labelName, color: "oklch(0.85 0.14 95)", fontWeight: "600" },
-    { tag: t.operator, color: "oklch(0.7 0 0)" },
+    { tag: t.comment, color: "var(--syntax-comment)", fontStyle: "italic" },
+    { tag: t.string, color: "var(--syntax-string)" },
+    { tag: t.number, color: "var(--syntax-number)" },
+    { tag: t.keyword, color: "var(--syntax-keyword)", fontWeight: "600" },
+    { tag: t.special(t.variableName), color: "var(--syntax-register)" },
+    { tag: t.meta, color: "var(--syntax-meta)" },
+    { tag: t.atom, color: "var(--syntax-atom)" },
+    { tag: t.labelName, color: "var(--syntax-label)", fontWeight: "600" },
+    { tag: t.operator, color: "var(--syntax-operator)" },
   ]),
 );

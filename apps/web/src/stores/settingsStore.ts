@@ -1,5 +1,13 @@
 import { create } from "zustand";
 import { readJson, writeJson } from "@/lib/storage";
+import {
+  applyTheme,
+  resolveTheme,
+  subscribeSystemTheme,
+  systemPrefersDark,
+  THEMES,
+  type ThemePref,
+} from "@/lib/theme";
 
 export type Accent = "neutral" | "blue" | "emerald";
 export const ACCENTS: { value: Accent; label: string }[] = [
@@ -11,31 +19,41 @@ export const ACCENTS: { value: Accent; label: string }[] = [
 export interface Settings {
   /** Editor font size in px. */
   fontSize: number;
+  /** Editor tab width in columns. */
+  tabSize: number;
   /** Memory panel starts in linear-address mode instead of SEG:OFF. */
   showLinearAddresses: boolean;
   /** Disassembly panel follows the PC by default. */
   followPc: boolean;
   accent: Accent;
+  /** Light, dark or follow the OS. */
+  theme: ThemePref;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   fontSize: 13,
+  tabSize: 8,
   showLinearAddresses: false,
   followPc: true,
   accent: "neutral",
+  theme: "system",
 };
 
 export const FONT_SIZE_RANGE = { min: 10, max: 24 } as const;
+export const TAB_SIZE_RANGE = { min: 1, max: 16 } as const;
 const KEY = "webemu.settings.v1";
+
+function clampInt(v: unknown, range: { min: number; max: number }, fallback: number): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) return fallback;
+  return Math.min(range.max, Math.max(range.min, Math.round(v)));
+}
 
 /** Merge untrusted stored data over the defaults, dropping invalid fields. */
 export function sanitizeSettings(raw: unknown): Settings {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const size = typeof o.fontSize === "number" && Number.isFinite(o.fontSize) ? o.fontSize : NaN;
   return {
-    fontSize: Number.isNaN(size)
-      ? DEFAULT_SETTINGS.fontSize
-      : Math.min(FONT_SIZE_RANGE.max, Math.max(FONT_SIZE_RANGE.min, Math.round(size))),
+    fontSize: clampInt(o.fontSize, FONT_SIZE_RANGE, DEFAULT_SETTINGS.fontSize),
+    tabSize: clampInt(o.tabSize, TAB_SIZE_RANGE, DEFAULT_SETTINGS.tabSize),
     showLinearAddresses:
       typeof o.showLinearAddresses === "boolean"
         ? o.showLinearAddresses
@@ -44,12 +62,25 @@ export function sanitizeSettings(raw: unknown): Settings {
     accent: ACCENTS.some((a) => a.value === o.accent)
       ? (o.accent as Accent)
       : DEFAULT_SETTINGS.accent,
+    theme: THEMES.some((t) => t.value === o.theme)
+      ? (o.theme as ThemePref)
+      : DEFAULT_SETTINGS.theme,
   };
 }
+
+let stopSystemWatch: (() => void) | null = null;
 
 /** Push settings that are CSS-driven onto the document. */
 export function applySettings(s: Settings): void {
   if (typeof document === "undefined") return;
+  applyTheme(resolveTheme(s.theme, systemPrefersDark()));
+  stopSystemWatch?.();
+  stopSystemWatch = null;
+  if (s.theme === "system") {
+    stopSystemWatch = subscribeSystemTheme(() =>
+      applyTheme(resolveTheme("system", systemPrefersDark())),
+    );
+  }
   const root = document.documentElement;
   root.style.setProperty("--editor-font-size", `${s.fontSize}px`);
   if (s.accent === "neutral") root.removeAttribute("data-accent");

@@ -6,14 +6,19 @@ import { useEffect, useMemo, useRef } from "react";
 import { formatAddress } from "@/lib/address";
 import { useArch, useDialect } from "@/lib/hooks";
 import { SourceMapIndex } from "@/lib/sourcemap";
+import { useResolvedTheme } from "@/lib/useTheme";
 import { useEditorStore } from "@/stores/editorStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import {
   createEditorExtensions,
   type EditorInfo,
   EMPTY_INFO,
+  editorDarkCompartment,
   setEditorInfo,
+  tabSizeCompartment,
+  tabSizeExtension,
   toCmDiagnostics,
 } from "./extensions";
 
@@ -67,6 +72,10 @@ export function CodeEditor() {
   const snapRegs = useSessionStore((s) => s.snapshot?.regs);
   const addrRegs = snapRegs ?? program?.entry.regs;
   const lastStop = useSessionStore((s) => s.lastStop);
+  const dark = useResolvedTheme() === "dark";
+  const darkRef = useRef(dark);
+  darkRef.current = dark;
+  const tabSize = useSettingsStore((s) => s.tabSize);
 
   const active = activeStored in files ? activeStored : entryFile;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -88,7 +97,9 @@ export function CodeEditor() {
     const host = hostRef.current;
     if (!host || !dialect) return;
     const extensions = createEditorExtensions({
+      tabSize: useSettingsStore.getState().tabSize,
       desc: dialect.syntax,
+      dark: darkRef.current,
       getSymbols: () => symbolsRef.current,
       onToggleBreakpoint: (line) =>
         useProjectStore.getState().toggleBreakpoint(activeRef.current, line),
@@ -113,6 +124,16 @@ export function CodeEditor() {
     };
   }, [dialect]);
 
+  // Theme change: reconfigure the dark flag on the live view and every stored state.
+  useEffect(() => {
+    const effect = editorDarkCompartment.reconfigure(EditorView.darkTheme.of(dark));
+    const view = viewRef.current;
+    view?.dispatch({ effects: effect });
+    for (const [file, st] of statesRef.current) {
+      statesRef.current.set(file, st.update({ effects: effect }).state);
+    }
+  }, [dark]);
+
   // Switch file: keep one EditorState (undo history) per file.
   useEffect(() => {
     const view = viewRef.current;
@@ -132,6 +153,15 @@ export function CodeEditor() {
       line: view.state.doc.lineAt(view.state.selection.main.head).number,
     });
   }, [active, dialect]);
+
+  // Tab size changes: reconfigure the live state (also refreshes after a file switch).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-apply after a file switch too
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view && view.state.tabSize !== tabSize) {
+      view.dispatch({ effects: tabSizeCompartment.reconfigure(tabSizeExtension(tabSize)) });
+    }
+  }, [tabSize, active, dialect]);
 
   // External changes of the active file's text (not from typing).
   const text = files[active];

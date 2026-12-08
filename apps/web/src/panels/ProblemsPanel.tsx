@@ -8,9 +8,9 @@ import { useSessionStore } from "@/stores/sessionStore";
 
 const ICON = { error: AlertCircle, warning: AlertTriangle, info: Info } as const;
 const COLOR = {
-  error: "text-red-400",
-  warning: "text-amber-400",
-  info: "text-sky-400",
+  error: "text-red-600 dark:text-red-400",
+  warning: "text-amber-700 dark:text-amber-400",
+  info: "text-sky-700 dark:text-sky-400",
 } as const;
 
 function sortDiags(ds: Diagnostic[]): Diagnostic[] {
@@ -82,8 +82,8 @@ export function ProblemsPanel() {
                 key={e.id}
                 className={cn(
                   "whitespace-pre-wrap",
-                  e.level === "error" && "text-red-400",
-                  e.level === "warn" && "text-amber-400",
+                  e.level === "error" && "text-red-600 dark:text-red-400",
+                  e.level === "warn" && "text-amber-700 dark:text-amber-400",
                   e.level === "info" && "text-muted-foreground",
                 )}
               >

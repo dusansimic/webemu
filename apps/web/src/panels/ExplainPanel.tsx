@@ -71,7 +71,7 @@ export function ExplainPanel() {
                     .join(" ")
                 : ""}
             </span>{" "}
-            <span className="font-semibold text-amber-200">{decoded.text}</span>
+            <span className="font-semibold text-amber-700 dark:text-amber-200">{decoded.text}</span>
           </div>
         )}
         {!decoded && (
@@ -99,7 +99,7 @@ export function ExplainPanel() {
                   key={r.id}
                   data-testid={`explain-reg-${r.id}`}
                   data-changed={r.changed ? "true" : undefined}
-                  className={cn(r.changed && "text-amber-200")}
+                  className={cn(r.changed && "text-amber-700 dark:text-amber-200")}
                 >
                   <td className="w-14 py-0.5 font-sans font-semibold text-muted-foreground">
                     {r.name}
@@ -138,7 +138,7 @@ export function ExplainPanel() {
               {ex.flags.map((f) => (
                 <tr key={f.flag.id} data-testid={`explain-flag-${f.flag.id}`} className="align-top">
                   <td className="w-10 py-1 font-mono font-semibold">{f.flag.id}</td>
-                  <td className="w-14 py-1 font-mono text-amber-200">
+                  <td className="w-14 py-1 font-mono text-amber-700 dark:text-amber-200">
                     {f.before}→{f.after}
                   </td>
                   <td className="py-1 text-muted-foreground">{f.reason}</td>

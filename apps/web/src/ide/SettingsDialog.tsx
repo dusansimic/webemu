@@ -12,11 +12,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { THEMES, type ThemePref } from "@/lib/theme";
 import {
   ACCENTS,
   type Accent,
   FONT_SIZE_RANGE,
   type Settings,
+  TAB_SIZE_RANGE,
   useSettingsStore,
 } from "@/stores/settingsStore";
 
@@ -48,9 +50,11 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
   const form = useForm({
     defaultValues: {
       fontSize: current.fontSize,
+      tabSize: current.tabSize,
       showLinearAddresses: current.showLinearAddresses,
       followPc: current.followPc,
       accent: current.accent,
+      theme: current.theme,
     } satisfies Settings,
     onSubmit: ({ value }) => {
       useSettingsStore.getState().update(value);
@@ -66,9 +70,11 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
           const s = useSettingsStore.getState();
           form.reset({
             fontSize: s.fontSize,
+            tabSize: s.tabSize,
             showLinearAddresses: s.showLinearAddresses,
             followPc: s.followPc,
             accent: s.accent,
+            theme: s.theme,
           });
         }
         setOpen(o);
@@ -132,6 +138,37 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
             )}
           </form.Field>
 
+          <form.Field
+            name="tabSize"
+            validators={{
+              onChange: ({ value }) =>
+                Number.isFinite(value) && value >= TAB_SIZE_RANGE.min && value <= TAB_SIZE_RANGE.max
+                  ? undefined
+                  : `Between ${TAB_SIZE_RANGE.min} and ${TAB_SIZE_RANGE.max}`,
+            }}
+          >
+            {(field) => (
+              <Row label="Editor tab size" hint="Columns per tab">
+                <div className="grid justify-items-end gap-1">
+                  <Input
+                    type="number"
+                    className="w-20"
+                    aria-label="Editor tab size"
+                    min={TAB_SIZE_RANGE.min}
+                    max={TAB_SIZE_RANGE.max}
+                    value={Number.isNaN(field.state.value) ? "" : field.state.value}
+                    onChange={(e) => field.handleChange(e.target.valueAsNumber)}
+                  />
+                  {field.state.meta.errors.length > 0 && (
+                    <span className="text-xs text-destructive">
+                      {field.state.meta.errors.join(", ")}
+                    </span>
+                  )}
+                </div>
+              </Row>
+            )}
+          </form.Field>
+
           <form.Field name="showLinearAddresses">
             {(field) => (
               <Row label="Show linear addresses" hint="Memory panel opens in linear mode">
@@ -156,6 +193,30 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
                   checked={field.state.value}
                   onChange={(e) => field.handleChange(e.target.checked)}
                 />
+              </Row>
+            )}
+          </form.Field>
+
+          <form.Field name="theme">
+            {(field) => (
+              <Row label="Theme">
+                <fieldset className="flex overflow-hidden rounded-md border" aria-label="Theme">
+                  {THEMES.map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      aria-pressed={field.state.value === t.value}
+                      className={
+                        field.state.value === t.value
+                          ? "bg-primary px-3 py-1 text-xs text-primary-foreground"
+                          : "px-3 py-1 text-xs hover:bg-accent"
+                      }
+                      onClick={() => field.handleChange(t.value as ThemePref)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </fieldset>
               </Row>
             )}
           </form.Field>
