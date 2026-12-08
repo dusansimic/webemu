@@ -140,7 +140,9 @@ function Row(p: RowProps) {
       </button>
       <span className="w-3 shrink-0 text-primary">{p.isPc ? "▶" : ""}</span>
       <span className="w-[9ch] shrink-0 text-muted-foreground">{p.addr}</span>
-      <span className="w-[16ch] shrink-0 overflow-hidden text-sky-300/90">{p.bytes}</span>
+      <span className="w-[16ch] shrink-0 overflow-hidden text-sky-700 dark:text-sky-300/90">
+        {p.bytes}
+      </span>
       <span className="min-w-0 flex-1 overflow-hidden text-ellipsis">{p.text}</span>
       {p.sourceRef && (
         <button
@@ -261,7 +263,7 @@ function LiveBytes({ instr, program }: { instr: DecodedInstr; program: Assembled
           // biome-ignore lint/suspicious/noArrayIndexKey: bytes of one instruction are positional
           key={i}
           data-changed={mask[i] ? "true" : undefined}
-          className={cn(mask[i] && "text-amber-400")}
+          className={cn(mask[i] && "text-amber-700 dark:text-amber-400")}
         >
           {i > 0 ? " " : ""}
           {hexByte(b)}
@@ -360,7 +362,7 @@ function LiveView({
           return (
             <div
               data-testid="live-label"
-              className="flex h-5 items-center gap-2 pl-[2.75rem] font-mono text-xs font-semibold text-emerald-300"
+              className="flex h-5 items-center gap-2 pl-[2.75rem] font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-300"
             >
               {r.name}:
             </div>

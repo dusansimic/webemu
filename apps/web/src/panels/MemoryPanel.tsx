@@ -226,7 +226,8 @@ export function MemoryPanel() {
       inSel && "bg-primary/25",
       age < FADE_STEPS && FADE_CLASS[age],
       isPc && "text-primary underline decoration-primary decoration-2 underline-offset-2",
-      isSp && "text-orange-400 shadow-[inset_0_-2px_0] shadow-orange-400/80",
+      isSp &&
+        "text-orange-700 dark:text-orange-400 shadow-[inset_0_-2px_0] shadow-orange-600/80 dark:shadow-orange-400/80",
       isCursor && "outline outline-1 outline-ring",
     );
     const title = [
@@ -384,7 +385,7 @@ export function MemoryPanel() {
             Selection: {fmt(selLo)}, length {selLen}
           </span>
         )}
-        {editBlock && <span className="text-amber-400">{editBlock}</span>}
+        {editBlock && <span className="text-amber-700 dark:text-amber-400">{editBlock}</span>}
       </div>
     </div>
   );
