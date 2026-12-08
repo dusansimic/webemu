@@ -6,7 +6,7 @@ import { runFile, SstRig, sstAvailable, sstFiles, sstLimit } from "./singlestep-
 export function defineSingleStepSuite(shard: number, of: number): void {
   if (!sstAvailable()) {
     describe(`SingleStepTests 8088 (shard ${shard})`, () => {
-      it.skip("cache missing: run `pnpm fetch-tests` to download the suite", () => {});
+      it.skip("cache missing: run `mise run fetch-tests` to download the suite", () => {});
     });
     return;
   }

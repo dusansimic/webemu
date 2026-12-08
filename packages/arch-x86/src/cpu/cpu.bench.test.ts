@@ -4,7 +4,7 @@ import { makeRig } from "./test-util";
 
 /**
  * Tight-loop throughput benchmark; skipped unless `X86_BENCH=1`.
- * Run: `X86_BENCH=1 pnpm vitest run packages/arch-x86/src/cpu/cpu.bench.test.ts`
+ * Run: `X86_BENCH=1 mise exec -- vitest run packages/arch-x86/src/cpu/cpu.bench.test.ts`
  */
 describe.skipIf(!process.env.X86_BENCH)("X86Cpu benchmark", () => {
   it("runs a tight loop", () => {

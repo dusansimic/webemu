@@ -14,9 +14,7 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ github.token }}
-      run: |
-        pnpm fetch-tests
-        pnpm fetch-tests:6502
+      run: mise run fetch-tests
     - name: Save SingleStepTests cache
       if: steps.cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6

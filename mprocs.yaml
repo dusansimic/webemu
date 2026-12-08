@@ -1,8 +1,0 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/pvolok/mprocs/master/schemas/mprocs.json
-procs:
-  web:
-    shell: pnpm --filter @webemu/web dev
-  test:
-    shell: pnpm vitest
-  typecheck:
-    shell: pnpm tsc -b --watch --preserveWatchOutput

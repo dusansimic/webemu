@@ -1,0 +1,3 @@
+# Activated with `mise --env nasm` / MISE_ENV=nasm. Only `nasm:fixtures` needs it; CI does not.
+[tools]
+"conda:nasm" = "2.16.03"
