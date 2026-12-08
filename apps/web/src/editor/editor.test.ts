@@ -1,8 +1,10 @@
+import { getIndentUnit } from "@codemirror/language";
+import { EditorState } from "@codemirror/state";
 import { toy8Dialect } from "@webemu/emu-core/testing";
 import { describe, expect, test } from "vitest";
 import { SourceMapIndex } from "@/lib/sourcemap";
 import { buildEditorInfo } from "./CodeEditor";
-import { createCompletionSource } from "./extensions";
+import { createCompletionSource, tabSizeCompartment, tabSizeExtension } from "./extensions";
 import { tokenizeLine } from "./syntax";
 
 const desc = toy8Dialect.syntax;
@@ -102,5 +104,17 @@ describe("editor info (gutters + highlights)", () => {
   });
   test("no pc → no current line", () => {
     expect(buildEditorInfo({ ...base, file: "main.asm", pc: undefined }).current).toBeNull();
+  });
+});
+
+describe("tab size", () => {
+  test("configures tab width and indent unit, and reconfigures live", () => {
+    const state = EditorState.create({ extensions: [tabSizeCompartment.of(tabSizeExtension(8))] });
+    expect(state.tabSize).toBe(8);
+    expect(getIndentUnit(state)).toBe(8);
+    const next = state.update({
+      effects: tabSizeCompartment.reconfigure(tabSizeExtension(4)),
+    }).state;
+    expect(next.tabSize).toBe(4);
   });
 });
