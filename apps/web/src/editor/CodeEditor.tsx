@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { formatAddress } from "@/lib/address";
 import { useArch, useDialect } from "@/lib/hooks";
 import { SourceMapIndex } from "@/lib/sourcemap";
+import { useResolvedTheme } from "@/lib/useTheme";
 import { useEditorStore } from "@/stores/editorStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
@@ -13,6 +14,7 @@ import {
   createEditorExtensions,
   type EditorInfo,
   EMPTY_INFO,
+  editorDarkCompartment,
   setEditorInfo,
   toCmDiagnostics,
 } from "./extensions";
@@ -67,6 +69,9 @@ export function CodeEditor() {
   const snapRegs = useSessionStore((s) => s.snapshot?.regs);
   const addrRegs = snapRegs ?? program?.entry.regs;
   const lastStop = useSessionStore((s) => s.lastStop);
+  const dark = useResolvedTheme() === "dark";
+  const darkRef = useRef(dark);
+  darkRef.current = dark;
 
   const active = activeStored in files ? activeStored : entryFile;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -89,6 +94,7 @@ export function CodeEditor() {
     if (!host || !dialect) return;
     const extensions = createEditorExtensions({
       desc: dialect.syntax,
+      dark: darkRef.current,
       getSymbols: () => symbolsRef.current,
       onToggleBreakpoint: (line) =>
         useProjectStore.getState().toggleBreakpoint(activeRef.current, line),
@@ -112,6 +118,16 @@ export function CodeEditor() {
       viewRef.current = null;
     };
   }, [dialect]);
+
+  // Theme change: reconfigure the dark flag on the live view and every stored state.
+  useEffect(() => {
+    const effect = editorDarkCompartment.reconfigure(EditorView.darkTheme.of(dark));
+    const view = viewRef.current;
+    view?.dispatch({ effects: effect });
+    for (const [file, st] of statesRef.current) {
+      statesRef.current.set(file, st.update({ effects: effect }).state);
+    }
+  }, [dark]);
 
   // Switch file: keep one EditorState (undo history) per file.
   useEffect(() => {

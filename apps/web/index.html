@@ -1,9 +1,24 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>webemu</title>
+    <script>
+      (() => {
+        var pref = "system";
+        var t;
+        try {
+          t = JSON.parse(localStorage.getItem("webemu.settings.v1") || "{}").theme;
+          if (t === "light" || t === "dark") pref = t;
+        } catch {}
+        var mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+        var dark = pref === "system" ? !!mq?.matches : pref === "dark";
+        var root = document.documentElement;
+        root.classList.add(dark ? "dark" : "light");
+        root.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

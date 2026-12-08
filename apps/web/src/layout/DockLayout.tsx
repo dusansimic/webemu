@@ -1,6 +1,7 @@
 import { type DockviewApi, DockviewReact, type DockviewReadyEvent } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { type ComponentType, useEffect, useMemo, useRef } from "react";
+import { useResolvedTheme } from "@/lib/useTheme";
 import { PANELS } from "@/panels";
 import { loadLayoutJson, saveLayoutJson, useLayoutStore } from "@/stores/layoutStore";
 import { addMissingPanels, buildDefaultLayout, layoutIsCompatible } from "./defaultLayout";
@@ -18,6 +19,7 @@ function frame(Panel: ComponentType) {
 
 /** Dockview shell. Panel components come from the registry in `@/panels`. */
 export function DockLayout() {
+  const resolved = useResolvedTheme();
   const apiRef = useRef<DockviewApi | null>(null);
   const resetNonce = useLayoutStore((s) => s.resetNonce);
   const lastReset = useRef(resetNonce);
@@ -64,7 +66,7 @@ export function DockLayout() {
     // so Radix portals (z-50) stay on top.
     <div className="isolate min-h-0 flex-1">
       <DockviewReact
-        className="dockview-theme-dark dockview-theme-webemu"
+        className={`dockview-theme-${resolved} dockview-theme-webemu`}
         components={components}
         onReady={onReady}
       />
