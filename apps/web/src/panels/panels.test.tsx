@@ -102,6 +102,89 @@ describe("RegistersPanel (toy8 plugin)", () => {
     fireEvent.click(screen.getByTestId("reg-SP-value"));
     expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: "SP" });
   });
+
+  test("label click selects the register without halves", () => {
+    wrap(<RegistersPanel />);
+    fireEvent.click(screen.getByTestId("reg-SP-label"));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: "SP" });
+  });
+});
+
+describe("RegistersPanel (x86 halves)", () => {
+  beforeEach(() => {
+    useProjectStore.setState({ archId: "x86-8086", dialectId: "emu8086" });
+    useSessionStore.setState({
+      snapshot: snap({
+        AX: 0x1234n,
+        BX: 0x5678n,
+        CX: 0x9abcn,
+        DX: 0xdef0n,
+        SP: 0xfffen,
+        BP: 0n,
+        SI: 0n,
+        DI: 0n,
+        CS: 0n,
+        DS: 0n,
+        SS: 0n,
+        ES: 0n,
+        IP: 0n,
+        FLAGS: 0n,
+      }),
+    });
+  });
+
+  test("label opens the full register", () => {
+    wrap(<RegistersPanel />);
+    fireEvent.click(screen.getByTestId("reg-AX-label"));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: "AX" });
+  });
+
+  test("halves open the halves", () => {
+    wrap(<RegistersPanel />);
+    fireEvent.click(screen.getByTestId("reg-AH"));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: "AH" });
+    fireEvent.click(screen.getByTestId("reg-AL"));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: "AL" });
+  });
+
+  test.each(["A", "B", "C", "D"])("%sX label and halves open their targets", (l) => {
+    wrap(<RegistersPanel />);
+    fireEvent.click(screen.getByTestId(`reg-${l}X-label`));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: `${l}X` });
+    fireEvent.click(screen.getByTestId(`reg-${l}H`));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: `${l}H` });
+    fireEvent.click(screen.getByTestId(`reg-${l}L`));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: `${l}L` });
+  });
+
+  test("label of a register without halves opens it", () => {
+    wrap(<RegistersPanel />);
+    fireEvent.click(screen.getByTestId("reg-SP-label"));
+    expect(useInspectorStore.getState().target).toEqual({ kind: "register", id: "SP" });
+  });
+
+  test("inspector shows the full register after a label click", () => {
+    wrap(
+      <>
+        <RegistersPanel />
+        <InspectorPanel />
+      </>,
+    );
+    fireEvent.click(screen.getByTestId("reg-AX-label"));
+    expect(screen.getByTestId("inspector-title").textContent).toBe("AX");
+    expect(screen.getByTestId("inspector-hex").textContent).toBe("1234");
+  });
+
+  test("selection ring and data-selected follow the target", () => {
+    wrap(<RegistersPanel />);
+    fireEvent.click(screen.getByTestId("reg-AX-label"));
+    expect(screen.getByTestId("reg-AX").dataset.selected).toBe("true");
+    expect(screen.getByTestId("reg-AH").dataset.selected).toBeUndefined();
+    fireEvent.click(screen.getByTestId("reg-AH"));
+    expect(screen.getByTestId("reg-AH").dataset.selected).toBe("true");
+    expect(screen.getByTestId("reg-AL").dataset.selected).toBeUndefined();
+    expect(screen.getByTestId("reg-AX").dataset.selected).toBeUndefined();
+  });
 });
 
 describe("FlagsPanel", () => {

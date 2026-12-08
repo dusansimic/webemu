@@ -10,6 +10,7 @@ import { useSessionStore } from "@/stores/sessionStore";
 /**
  * "Registers" panel: grid from `arch.registerLayout`. 8-bit alias pairs
  * (shift 8 / shift 0, found through `RegisterDesc.aliasOf`) render as `H|L`.
+ * The label opens the full register in the inspector; each half opens that half.
  */
 export function RegistersPanel() {
   const arch = useArch();
@@ -53,6 +54,7 @@ export function RegistersPanel() {
                     key={id}
                     data-testid={`reg-${id}`}
                     data-changed={changed ? "true" : undefined}
+                    data-selected={selected === id ? "true" : undefined}
                     title={desc.description ?? desc.name}
                     className={cn(
                       "flex min-w-[5.5rem] items-center gap-2 rounded-md border bg-card px-2 py-1",
@@ -60,9 +62,15 @@ export function RegistersPanel() {
                       selected === id && "ring-1 ring-ring",
                     )}
                   >
-                    <span className="min-w-7 shrink-0 text-xs font-semibold text-muted-foreground">
+                    <button
+                      type="button"
+                      data-testid={`reg-${id}-label`}
+                      title={`Inspect ${desc.name}`}
+                      onClick={() => setTarget({ kind: "register", id })}
+                      className="min-w-7 shrink-0 cursor-pointer text-left text-xs font-semibold text-muted-foreground hover:text-foreground"
+                    >
                       {desc.name}
-                    </span>
+                    </button>
                     {split ? (
                       <span className="flex items-center font-mono text-sm">
                         {split.map((half, i) => (
@@ -70,6 +78,8 @@ export function RegistersPanel() {
                             {i === 1 && <span className="px-0.5 text-muted-foreground">|</span>}
                             <InlineValue
                               data-testid={`reg-${half.id}`}
+                              data-selected={selected === half.id ? "true" : undefined}
+                              className={cn(selected === half.id && "rounded-sm ring-1 ring-ring")}
                               display={hex(regValue(arch, snapshot?.regs, half.id), half.bits)}
                               editable={half.editable && !!snapshot}
                               onClick={() => setTarget({ kind: "register", id: half.id })}

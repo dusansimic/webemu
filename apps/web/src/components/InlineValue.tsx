@@ -13,6 +13,7 @@ interface Props {
   title?: string;
   onClick?: () => void;
   "data-testid"?: string;
+  "data-selected"?: string;
 }
 
 /**
@@ -81,6 +82,7 @@ export function InlineValue({
       type="button"
       title={title}
       data-testid={rest["data-testid"]}
+      data-selected={rest["data-selected"]}
       className={cn("cursor-default text-left font-mono text-sm", className)}
       onClick={onClick}
       onDoubleClick={() => {
