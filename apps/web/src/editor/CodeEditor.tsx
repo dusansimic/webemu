@@ -9,11 +9,14 @@ import { SourceMapIndex } from "@/lib/sourcemap";
 import { useEditorStore } from "@/stores/editorStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import {
   createEditorExtensions,
   type EditorInfo,
   EMPTY_INFO,
   setEditorInfo,
+  tabSizeCompartment,
+  tabSizeExtension,
   toCmDiagnostics,
 } from "./extensions";
 
@@ -67,6 +70,7 @@ export function CodeEditor() {
   const snapRegs = useSessionStore((s) => s.snapshot?.regs);
   const addrRegs = snapRegs ?? program?.entry.regs;
   const lastStop = useSessionStore((s) => s.lastStop);
+  const tabSize = useSettingsStore((s) => s.tabSize);
 
   const active = activeStored in files ? activeStored : entryFile;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -88,6 +92,7 @@ export function CodeEditor() {
     const host = hostRef.current;
     if (!host || !dialect) return;
     const extensions = createEditorExtensions({
+      tabSize: useSettingsStore.getState().tabSize,
       desc: dialect.syntax,
       getSymbols: () => symbolsRef.current,
       onToggleBreakpoint: (line) =>
@@ -132,6 +137,15 @@ export function CodeEditor() {
       line: view.state.doc.lineAt(view.state.selection.main.head).number,
     });
   }, [active, dialect]);
+
+  // Tab size changes: reconfigure the live state (also refreshes after a file switch).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-apply after a file switch too
+  useEffect(() => {
+    const view = viewRef.current;
+    if (view && view.state.tabSize !== tabSize) {
+      view.dispatch({ effects: tabSizeCompartment.reconfigure(tabSizeExtension(tabSize)) });
+    }
+  }, [tabSize, active, dialect]);
 
   // External changes of the active file's text (not from typing).
   const text = files[active];

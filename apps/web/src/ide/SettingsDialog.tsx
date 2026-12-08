@@ -17,6 +17,7 @@ import {
   type Accent,
   FONT_SIZE_RANGE,
   type Settings,
+  TAB_SIZE_RANGE,
   useSettingsStore,
 } from "@/stores/settingsStore";
 
@@ -48,6 +49,7 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
   const form = useForm({
     defaultValues: {
       fontSize: current.fontSize,
+      tabSize: current.tabSize,
       showLinearAddresses: current.showLinearAddresses,
       followPc: current.followPc,
       accent: current.accent,
@@ -66,6 +68,7 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
           const s = useSettingsStore.getState();
           form.reset({
             fontSize: s.fontSize,
+            tabSize: s.tabSize,
             showLinearAddresses: s.showLinearAddresses,
             followPc: s.followPc,
             accent: s.accent,
@@ -119,6 +122,37 @@ export function SettingsDialog({ iconOnly = true }: { iconOnly?: boolean }) {
                     aria-label="Editor font size"
                     min={FONT_SIZE_RANGE.min}
                     max={FONT_SIZE_RANGE.max}
+                    value={Number.isNaN(field.state.value) ? "" : field.state.value}
+                    onChange={(e) => field.handleChange(e.target.valueAsNumber)}
+                  />
+                  {field.state.meta.errors.length > 0 && (
+                    <span className="text-xs text-destructive">
+                      {field.state.meta.errors.join(", ")}
+                    </span>
+                  )}
+                </div>
+              </Row>
+            )}
+          </form.Field>
+
+          <form.Field
+            name="tabSize"
+            validators={{
+              onChange: ({ value }) =>
+                Number.isFinite(value) && value >= TAB_SIZE_RANGE.min && value <= TAB_SIZE_RANGE.max
+                  ? undefined
+                  : `Between ${TAB_SIZE_RANGE.min} and ${TAB_SIZE_RANGE.max}`,
+            }}
+          >
+            {(field) => (
+              <Row label="Editor tab size" hint="Columns per tab">
+                <div className="grid justify-items-end gap-1">
+                  <Input
+                    type="number"
+                    className="w-20"
+                    aria-label="Editor tab size"
+                    min={TAB_SIZE_RANGE.min}
+                    max={TAB_SIZE_RANGE.max}
                     value={Number.isNaN(field.state.value) ? "" : field.state.value}
                     onChange={(e) => field.handleChange(e.target.valueAsNumber)}
                   />
