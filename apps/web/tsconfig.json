@@ -9,7 +9,14 @@
     "outDir": "dist-types",
     "tsBuildInfoFile": "dist-types/.tsbuildinfo"
   },
-  "include": ["src", "e2e", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"],
+  "include": [
+    "src",
+    "e2e",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "vitest.shared.ts",
+    "playwright.config.ts"
+  ],
   "references": [
     { "path": "../../packages/workers" },
     { "path": "../../packages/arch-6502" },

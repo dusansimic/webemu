@@ -8,6 +8,7 @@
     { "path": "packages/devices" },
     { "path": "packages/machine-pc" },
     { "path": "packages/workers" },
-    { "path": "apps/web" }
+    { "path": "apps/web" },
+    { "path": "tools" }
   ]
 }

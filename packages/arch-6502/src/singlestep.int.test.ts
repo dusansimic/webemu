@@ -7,7 +7,7 @@ import { Cpu6502 } from "./cpu";
 import { OP_MNEMONIC } from "./opcodes";
 
 /**
- * SingleStepTests 65x02 (NMOS 6502). Data: `pnpm fetch-tests:6502` -> `.cache/singlestep/6502/`.
+ * SingleStepTests 65x02 (NMOS 6502). Data: `mise run fetch-tests` -> `.cache/singlestep/6502/`.
  * First 500 tests per opcode by default; `SST_ALL=1` runs every test present in the cache,
  * `SST_LIMIT=n` overrides the count.
  */
@@ -37,7 +37,7 @@ const available = existsSync(join(CACHE, "a9.json"));
 
 if (!available) {
   describe("SingleStepTests 6502", () => {
-    it.skip("cache missing: run `pnpm fetch-tests:6502` to download the suite", () => {});
+    it.skip("cache missing: run `mise run fetch-tests` to download the suite", () => {});
   });
 } else {
   describe(`SingleStepTests 6502 (${LIMIT === Number.POSITIVE_INFINITY ? "all" : LIMIT} per opcode)`, () => {
