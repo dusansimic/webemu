@@ -23,6 +23,14 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: "unit:redirect",
+          environment: "node",
+          include: ["apps/redirect/src/**/*.test.ts"],
+          exclude: [INT, "**/node_modules/**"],
+        },
+      },
+      {
         ...webViteOptions,
         test: {
           name: "unit:web",

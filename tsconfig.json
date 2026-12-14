@@ -9,6 +9,7 @@
     { "path": "packages/machine-pc" },
     { "path": "packages/workers" },
     { "path": "apps/web" },
+    { "path": "apps/redirect" },
     { "path": "tools" }
   ]
 }

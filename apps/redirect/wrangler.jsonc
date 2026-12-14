@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "webemu-redirect",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-22",
+  // Workers Custom Domain on the old host: wrangler creates the DNS record + certificate in the d4s4.xyz zone.
+  "routes": [{ "pattern": "webemu.d4s4.xyz", "custom_domain": true }],
+  // Redirect only; no *.workers.dev or preview URLs.
+  "workers_dev": false,
+  "preview_urls": false
+}
