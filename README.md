@@ -4,6 +4,9 @@ Client-side (no backend) multi-architecture CPU emulator IDE for the browser, em
 write assembly, assemble, step through execution, inspect registers, flags and memory.
 First target: Intel 8086. See the [original spec](https://report.d4s4.xyz/p/RJuGfK6UQqJc).
 
+Live at https://webemu.dusansimic.me. The old host webemu.d4s4.xyz redirects there (308, path and
+query kept) through the small Cloudflare Worker in `apps/redirect`.
+
 Stack: pnpm workspaces, TypeScript, Vite, React, shadcn/ui, Dockview, CodeMirror 6, Biome, Vitest.
 
 ## Setup

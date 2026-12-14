@@ -125,9 +125,9 @@ depends = ["install"]
 run = "pnpm --filter @webemu/web cf:preview"
 
 [tasks."cf:deploy"]
-description = "Build and deploy to Cloudflare (needs CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID)"
+description = "Build and deploy the web app, then the d4s4.xyz redirect worker (needs CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID)"
 depends = ["install"]
-run = "pnpm --filter @webemu/web cf:deploy"
+run = ["pnpm --filter @webemu/web cf:deploy", "pnpm --filter @webemu/redirect cf:deploy"]
 
 [tasks.ci]
 description = "Local pre-push gate: lint, typecheck, unit tests, build"

@@ -84,7 +84,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: production
-      url: https://webemu.d4s4.xyz
+      url: https://webemu.dusansimic.me
     concurrency:
       group: deploy-production
       cancel-in-progress: false
