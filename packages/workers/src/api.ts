@@ -70,7 +70,10 @@ export interface EmulatorApi {
   readMemory(addr: number, len: number): Promise<Uint8Array>;
   writeMemory(addr: number, bytes: Uint8Array): Promise<Snapshot>;
   setRegister(id: string, value: bigint): Promise<Snapshot>;
-  /** Keyboard input for the machine (e.g. emulated screen focus). */
+  /**
+   * Keyboard input for the machine (e.g. emulated screen focus). While a run or a step waits
+   * for input, it continues (a step stops again when it is complete).
+   */
   input(ev: KeyInput): Promise<void>;
   /** Set an input device's value (e.g. the switch bank). External input: not journaled. */
   setDeviceInput(deviceId: string, value: number): Promise<void>;

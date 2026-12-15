@@ -1,4 +1,5 @@
 import { assemble6502, DIALECT_6502_ID } from "@webemu/arch-6502";
+import { x86Arch } from "@webemu/arch-x86";
 import { type AssembledProgram, Debugger, type KeyInput } from "@webemu/emu-core";
 import {
   assembleToy8,
@@ -189,14 +190,15 @@ describe("EmulatorService", () => {
     expect((await svc.getViews()).out).toEqual({ text: "Z" });
   });
 
-  it("input while stepping just lets the next step succeed", async () => {
+  it("input while a step waits completes the step", async () => {
     const { svc, events } = await setup("start: getkey\n hlt\n");
     expect((await svc.step("into")).reason).toBe("wait-input");
     await svc.input(key("Q"));
-    await sleep(10);
-    expect(stops(events).length).toBe(1); // no auto-run
-    expect((await svc.step("into")).reason).toBe("step");
+    expect(stops(events).map((s) => s.reason)).toEqual(["wait-input", "step"]); // no auto-run
     expect((await svc.getSnapshot()).regs.A).toBe(BigInt("Q".charCodeAt(0)));
+    expect((await svc.getSnapshot()).status).toBe("paused");
+    await svc.input(key("R")); // nothing waits: the key is only queued
+    expect(stops(events).length).toBe(2);
   });
 
   it("pause while waiting for input cancels the auto-resume", async () => {
@@ -204,9 +206,22 @@ describe("EmulatorService", () => {
     await svc.run({ delayMs: 0 });
     await waitFor(() => stops(events).length > 0);
     expect((await svc.pause()).reason).toBe("pause");
+    expect((await svc.getSnapshot()).status).toBe("paused");
     await svc.input(key("A"));
     await sleep(10);
-    expect((await svc.getSnapshot()).status).toBe("waiting-input");
+    expect((await svc.getSnapshot()).status).toBe("paused");
+    expect(stops(events).map((s) => s.reason)).toEqual(["wait-input", "pause"]);
+    expect((await svc.step("into")).reason).toBe("step");
+  });
+
+  it("pause while a step waits for input leaves the status paused", async () => {
+    const { svc } = await setup("start: getkey\n hlt\n");
+    await svc.step("into");
+    expect((await svc.pause()).reason).toBe("pause");
+    expect((await svc.getSnapshot()).status).toBe("paused");
+    await svc.input(key("A"));
+    expect((await svc.getSnapshot()).status).toBe("paused");
+    expect((await svc.step("into")).reason).toBe("step");
   });
 
   it("setRegister / writeMemory work when paused and clear history", async () => {
@@ -361,6 +376,189 @@ describe("device input and side-effect-free reads", () => {
     // the keyboard latch is untouched by the peeks: the CPU still sees the key
     await svc.step("into");
     expect((await svc.getSnapshot()).regs.A).toBe(0x41n);
+  });
+});
+
+// ───────────────────────── buffered line input (pc-dos) ─────────────────────
+
+const pcKey = (c: string): KeyInput => ({
+  key: c,
+  code: "",
+  ascii: c === "\r" ? 13 : c.charCodeAt(0),
+  scan: 0,
+  shift: false,
+  ctrl: false,
+  alt: false,
+});
+
+function asmPc(body: string): AssembledProgram {
+  const dialect = x86Arch.dialects[0];
+  if (!dialect) throw new Error("no dialect");
+  const p = dialect.assemble({
+    files: { "main.asm": `#MAKE_COM#\nORG 100h\n${body}\n` },
+    entry: "main.asm",
+  });
+  const errs = p.diagnostics.filter((d) => d.severity === "error");
+  if (errs.length) throw new Error(errs.map((e) => `${e.line}: ${e.message}`).join("\n"));
+  return p;
+}
+
+const READ_LINE = "    mov dx, offset buf\n    mov ah, 0Ah\n    int 21h";
+const BUF = "buf db 6, 0, 8 dup(0)";
+/** Int is the 3rd instruction; `nop` follows it. */
+const LINE_PROGRAM = `${READ_LINE}\n    nop\n    hlt\n${BUF}`;
+const CALL_PROGRAM = `    call readline\n    nop\n    hlt\nreadline:\n${READ_LINE}\n    ret\n${BUF}`;
+
+async function setupPc(body: string) {
+  const svc = new EmulatorService();
+  const events: WorkerEvent[] = [];
+  await svc.subscribe((e) => void events.push(e));
+  await svc.init("x86-8086", "pc-dos");
+  await svc.load(asmPc(body));
+  return { svc, events };
+}
+
+async function screenOf(svc: EmulatorService): Promise<string[]> {
+  const { screen } = (await svc.getViews()) as {
+    screen: { cells: Uint8Array; cols: number; rows: number };
+  };
+  const out: string[] = [];
+  for (let r = 0; r < screen.rows; r++) {
+    let line = "";
+    for (let c = 0; c < screen.cols; c++) {
+      line += String.fromCharCode(screen.cells[(r * screen.cols + c) * 2] as number);
+    }
+    out.push(line.trimEnd());
+  }
+  return out;
+}
+
+async function readBuffer(
+  svc: EmulatorService,
+): Promise<{ count: number; text: string; end: number }> {
+  const { regs } = await svc.getSnapshot();
+  const base = Number(regs.DS) * 16 + Number(regs.DX);
+  const bytes = await svc.readMemory(base, 10);
+  const count = bytes[1] as number;
+  return {
+    count,
+    text: String.fromCharCode(...bytes.subarray(2, 2 + count)),
+    end: bytes[2 + count] as number,
+  };
+}
+
+/** Type `hey` one key at a time; the echo shows at once and the step keeps waiting. */
+async function typeHey(svc: EmulatorService): Promise<void> {
+  let typed = "";
+  for (const c of "hey") {
+    await svc.input(pcKey(c));
+    typed += c;
+    expect((await screenOf(svc))[0]).toBe(typed);
+    expect((await svc.getSnapshot()).status).toBe("waiting-input");
+  }
+}
+
+describe("buffered line input (INT 21h AH=0Ah)", () => {
+  it("step into: every key echoes, Enter completes the step", async () => {
+    const { svc, events } = await setupPc(LINE_PROGRAM);
+    await svc.step("into");
+    await svc.step("into");
+    const intPc = (await svc.getSnapshot()).pc;
+    expect((await svc.step("into")).reason).toBe("wait-input");
+    await typeHey(svc);
+    await svc.input(pcKey("\r"));
+    const last = stops(events).at(-1);
+    expect(last).toMatchObject({ reason: "step", pc: intPc + 2 });
+    expect((await svc.getSnapshot()).status).toBe("paused");
+    expect(await readBuffer(svc)).toEqual({ count: 3, text: "hey", end: 13 });
+    expect((await screenOf(svc)).slice(0, 2)).toEqual(["hey", ""]);
+    // step and run work again
+    expect((await svc.step("into")).reason).toBe("step");
+  });
+
+  it("step over completes the same way", async () => {
+    const { svc, events } = await setupPc(LINE_PROGRAM);
+    await svc.step("into");
+    await svc.step("into");
+    const intPc = (await svc.getSnapshot()).pc;
+    expect((await svc.step("over")).reason).toBe("wait-input");
+    await typeHey(svc);
+    await svc.input(pcKey("\r"));
+    expect(stops(events).at(-1)).toMatchObject({ reason: "step", pc: intPc + 2 });
+    expect(await readBuffer(svc)).toEqual({ count: 3, text: "hey", end: 13 });
+  });
+
+  it("step over a call whose procedure reads a line stops after the call", async () => {
+    const { svc, events } = await setupPc(CALL_PROGRAM);
+    const callPc = (await svc.getSnapshot()).pc;
+    expect((await svc.step("over")).reason).toBe("wait-input");
+    await typeHey(svc);
+    await svc.input(pcKey("\r"));
+    expect(stops(events).at(-1)).toMatchObject({ reason: "step", pc: callPc + 3 });
+    expect((await svc.getSnapshot()).callStack).toEqual([]);
+    expect(await readBuffer(svc)).toEqual({ count: 3, text: "hey", end: 13 });
+  });
+
+  it("step out of the procedure reaches the caller", async () => {
+    const { svc, events } = await setupPc(CALL_PROGRAM);
+    await svc.step("into"); // into the call
+    expect((await svc.step("out")).reason).toBe("wait-input");
+    await typeHey(svc);
+    await svc.input(pcKey("\r"));
+    expect(stops(events).at(-1)?.reason).toBe("step");
+    expect((await svc.getSnapshot()).callStack).toEqual([]);
+  });
+
+  it("pause during a run's wait gives paused; run and keys then finish", async () => {
+    const { svc, events } = await setupPc(LINE_PROGRAM);
+    await svc.run({ delayMs: 0 });
+    await waitFor(() => stops(events).length > 0);
+    expect((await svc.pause()).reason).toBe("pause");
+    expect((await svc.getSnapshot()).status).toBe("paused");
+    await svc.run({ delayMs: 0 });
+    await waitFor(() => stops(events).length > 2);
+    expect((await svc.getSnapshot()).status).toBe("waiting-input");
+    await svc.input(pcKey("h"));
+    await svc.input(pcKey("e"));
+    await svc.input(pcKey("y"));
+    await svc.input(pcKey("\r"));
+    await waitFor(() => stops(events).at(-1)?.reason === "halt");
+    expect(await readBuffer(svc)).toEqual({ count: 3, text: "hey", end: 13 });
+  });
+
+  it.each([0, 5])("a pc breakpoint on the INT stops once (delayMs %i)", async (delayMs) => {
+    const { svc, events } = await setupPc(LINE_PROGRAM);
+    await svc.step("into");
+    await svc.step("into");
+    const intPc = (await svc.getSnapshot()).pc;
+    await svc.reset();
+    await svc.setBreakpoints([{ id: "b", kind: "pc", addr: intPc, enabled: true }]);
+    await svc.run({ delayMs });
+    await waitFor(() => stops(events).some((s) => s.reason === "breakpoint"));
+    await svc.run({ delayMs });
+    await waitFor(() => stops(events).at(-1)?.reason === "wait-input");
+    for (const c of "hey") {
+      await svc.input(pcKey(c));
+      await sleep(15);
+    }
+    await svc.input(pcKey("\r"));
+    await waitFor(() => stops(events).at(-1)?.reason === "halt");
+    expect(stops(events).filter((s) => s.reason === "breakpoint")).toHaveLength(1);
+    expect(await readBuffer(svc)).toEqual({ count: 3, text: "hey", end: 13 });
+  });
+
+  it("step back after the step finished returns to the INT", async () => {
+    const { svc } = await setupPc(LINE_PROGRAM);
+    await svc.step("into");
+    await svc.step("into");
+    const intPc = (await svc.getSnapshot()).pc;
+    await svc.step("into");
+    for (const c of "hey\r") await svc.input(pcKey(c));
+    expect((await svc.getSnapshot()).status).toBe("paused");
+    expect((await svc.stepBack()).reason).toBe("step");
+    expect((await svc.getSnapshot()).pc).toBe(intPc);
+    expect((await svc.step("into")).reason).toBe("step"); // the Enter key is back in the queue
+    expect(await readBuffer(svc)).toEqual({ count: 3, text: "hey", end: 13 });
   });
 });
 

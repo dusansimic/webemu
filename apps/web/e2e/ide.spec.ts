@@ -127,6 +127,72 @@ test("(e) breakpoint via gutter: F9 stops there", async ({ page }) => {
   await shot(page, "e-breakpoint");
 });
 
+test("(e2) lineinput: step into the 0Ah INT, keys echo, Enter completes the step", async ({
+  page,
+}) => {
+  await openSample(page, "lineinput");
+  await page.keyboard.press("F5");
+  await expect(status(page)).toContainText("paused");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("F8");
+  await expect(status(page)).toContainText("5 steps");
+  await page.keyboard.press("F8"); // the INT 21h with AH=0Ah
+  await expect(status(page)).toContainText("waiting-input");
+  await page.getByTestId("screen-focus").click();
+  await page.keyboard.type("hey");
+  await expect.poll(() => screenRows(page).then((r) => r.join("\n"))).toContain("Enter text: hey");
+  await expect(status(page)).toContainText("waiting-input");
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toContainText("paused");
+  await shot(page, "e2-lineinput-step");
+});
+
+test("(e3) lineinput: pause during the wait, run again, finish the line", async ({ page }) => {
+  await openSample(page, "lineinput");
+  await setDelay(page, 0);
+  await page.keyboard.press("F5");
+  await expect(status(page)).toContainText("paused");
+  await page.keyboard.press("F9");
+  await expect(status(page)).toContainText("waiting-input");
+  await page.keyboard.press("F9"); // pause
+  await expect(status(page)).toContainText("paused");
+  await page.keyboard.press("F9");
+  await expect(status(page)).toContainText("waiting-input");
+  await page.getByTestId("screen-focus").click();
+  await page.keyboard.type("hey");
+  await expect.poll(() => screenRows(page).then((r) => r.join("\n"))).toContain("Enter text: hey");
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toContainText("halted");
+  expect((await screenRows(page)).join("\n")).toContain("Reversed:   yeh");
+  await shot(page, "e3-lineinput-pause");
+});
+
+test("(e4) lineinput: a breakpoint on the 0Ah INT stops once", async ({ page }) => {
+  await openSample(page, "lineinput");
+  await setDelay(page, 0);
+  // line 19: `int 21h` after `mov ah, 0Ah`
+  const line = page.locator(".cm-line").nth(18);
+  await expect(line).toContainText("int");
+  const lb = await line.boundingBox();
+  const gb = await page.locator(".cm-bp-gutter").boundingBox();
+  if (!lb || !gb) throw new Error("editor not laid out");
+  await page.mouse.click(gb.x + gb.width / 2, lb.y + lb.height / 2);
+  await page.keyboard.press("F5");
+  await expect(status(page)).toContainText("paused");
+  await page.keyboard.press("F9");
+  await expect
+    .poll(() => sessionState<string | undefined>(page, "s => s.lastStop && s.lastStop.reason"))
+    .toBe("breakpoint");
+  await page.keyboard.press("F9");
+  await expect(status(page)).toContainText("waiting-input");
+  await page.getByTestId("screen-focus").click();
+  await page.keyboard.type("hey");
+  await expect.poll(() => screenRows(page).then((r) => r.join("\n"))).toContain("Enter text: hey");
+  await expect(status(page)).toContainText("waiting-input");
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toContainText("halted");
+  expect((await screenRows(page)).join("\n")).toContain("Reversed:   yeh");
+});
+
 test("(f) Variables: change format to CHAR on a string var", async ({ page }) => {
   await openSample(page, "hello");
   await page.keyboard.press("F5");
