@@ -135,7 +135,7 @@ function DialogBody({
           {src}
         </DialogDescription>
       </div>
-      <div ref={bodyRef} className="-mx-1 flex min-h-0 flex-col gap-5 overflow-y-auto px-1 pb-1">
+      <div ref={bodyRef} className="-mx-1 flex min-h-0 flex-col gap-5 overflow-y-auto p-1">
         {sections.list.map((s, i) => (
           <SectionView
             key={s.offset}
