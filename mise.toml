@@ -7,7 +7,7 @@ lockfile = true
 [tools]
 node = "26.14.0"
 pnpm = "11.29.0"
-actionlint = "1.7.12"
+jactionlint = "2.7.2"
 # NASM (conda) is not here: it is only needed by `nasm:fixtures`, so it lives in mise.nasm.toml
 # and CI does not install it. See README.
 
@@ -59,9 +59,9 @@ depends = ["install"]
 run = "pnpm --filter @webemu/web build"
 
 [tasks.lint]
-description = "Biome check and actionlint"
+description = "Biome check and jactionlint"
 depends = ["install"]
-run = ["biome check .", "actionlint"]
+run = ["biome check .", "jactionlint"]
 
 [tasks.format]
 description = "Format and autofix with Biome"

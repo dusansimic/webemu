@@ -11,8 +11,8 @@ Stack: pnpm workspaces, TypeScript, Vite, React, shadcn/ui, Dockview, CodeMirror
 
 ## Setup
 
-Prerequisites: [mise](https://mise.jdx.dev) (manages Node.js, pnpm, actionlint, env vars, tasks and
-daemons). Docker or Podman is needed only for `mise run preview`.
+Prerequisites: [mise](https://mise.jdx.dev) (manages Node.js, pnpm, jactionlint, env vars, tasks
+and daemons). Docker or Podman is needed only for `mise run preview`.
 
 ```sh
 mise trust && mise install
@@ -33,7 +33,7 @@ default: only `mise run nasm:fixtures` needs it, and it activates the `nasm` mis
 | `dev`                                         | Vite dev server on `$WEBEMU_WEB_PORT`                                                |
 | `dev:all`                                     | dev server + vitest watch + `tsc -b --watch` in parallel                             |
 | `build`                                       | production build of `apps/web`                                                       |
-| `lint` / `format`                             | Biome check (+ actionlint for workflows) / Biome autofix                             |
+| `lint` / `format`                             | Biome check (+ jactionlint for workflows) / Biome autofix                            |
 | `typecheck`                                   | `tsc -b`                                                                             |
 | `test`                                        | `test:unit` + `test:integration`                                                     |
 | `test:unit` / `test:integration` / `test:e2e` | the three test tiers                                                                 |
