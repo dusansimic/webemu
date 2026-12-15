@@ -3,6 +3,7 @@ import {
   type AssembleInputLike,
   DiagnosticSink,
   defaultLexerConfig,
+  type EmitInfo,
   type EvalEnv,
   type Expr,
   ExprEvalError,
@@ -574,7 +575,7 @@ class State implements OperandEnv {
   }
 
   // ── emission ──
-  emit(bytes: number[], tokenStart: number, tokenEnd: number): void {
+  emit(bytes: number[], tokenStart: number, tokenEnd: number, code = false): void {
     const n = bytes.length;
     if (n === 0) return;
     const seg = this.cur;
@@ -588,7 +589,7 @@ class State implements OperandEnv {
     if (lin + n > 0x100000)
       throw new AsmError("program extends beyond the 1 MiB address space", tokenStart, tokenEnd);
     const o = this.pl.origin;
-    const info = o
+    const info: EmitInfo = o
       ? {
           file: o.file,
           line: o.line,
@@ -597,6 +598,7 @@ class State implements OperandEnv {
           ...(this.pl.macroStack ? { macroStack: this.pl.macroStack } : {}),
         }
       : { file: this.pl.file, line: this.pl.line, colFrom: tokenStart, colTo: tokenEnd };
+    if (code) info.code = { segment: seg.base };
     if (!this.first) {
       this.first = {
         seg: seg.base,
@@ -697,7 +699,7 @@ class State implements OperandEnv {
     }
     const t = tokens[i] as Token;
     if (t.kind === "end") {
-      this.emit(prefixes, stmtStart, stmtEnd);
+      this.emit(prefixes, stmtStart, stmtEnd, true);
       return;
     }
     if (t.kind !== "ident") {
@@ -774,7 +776,7 @@ class State implements OperandEnv {
       curSeg: this.cur.base,
     };
     const bytes = encodeInstruction(env, mn, ops, { col: mnTok.col, endCol: mnTok.endCol });
-    this.emit([...prefixes, ...bytes], stmtStart, stmtEnd);
+    this.emit([...prefixes, ...bytes], stmtStart, stmtEnd, true);
   }
 
   private assign(tokens: Token[], i: number): void {
@@ -994,7 +996,7 @@ class State implements OperandEnv {
             );
         }
         const pad = (n - (this.cur.offset % n)) % n;
-        this.emit(new Array<number>(pad).fill(0x90), stmtStart, stmtEnd);
+        this.emit(new Array<number>(pad).fill(0x90), stmtStart, stmtEnd, true);
         return;
       }
       case ".MODEL": {
@@ -1032,13 +1034,13 @@ class State implements OperandEnv {
         const ds = this.pass.lookup("@data");
         const base = ds ? Number(ds.value) : 0;
         this.startup = { seg: this.cur.base, off: this.cur.offset };
-        this.emit([0xb8, base & 0xff, (base >> 8) & 0xff, 0x8e, 0xd8], stmtStart, stmtEnd);
+        this.emit([0xb8, base & 0xff, (base >> 8) & 0xff, 0x8e, 0xd8], stmtStart, stmtEnd, true);
         return;
       }
       case ".EXIT": {
         let n = 0;
         if (from < end) n = Number(this.exprAt(tokens, from, end).value & 0xffn);
-        this.emit([0xb8, n, 0x4c, 0xcd, 0x21], stmtStart, stmtEnd);
+        this.emit([0xb8, n, 0x4c, 0xcd, 0x21], stmtStart, stmtEnd, true);
         return;
       }
       default:

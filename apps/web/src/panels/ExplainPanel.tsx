@@ -1,8 +1,11 @@
 import type { DecodedInstr } from "@webemu/emu-core";
 import { useEffect, useMemo, useState } from "react";
+import { InstrBytes } from "@/components/InstrBytes";
+import { segmentFor } from "@/lib/address";
 import { explainStep } from "@/lib/explain";
 import { useArch } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
+import { useInstructionStore } from "@/stores/instructionStore";
 import { useSessionStore } from "@/stores/sessionStore";
 
 /**
@@ -19,6 +22,7 @@ export function ExplainPanel() {
 
   const delta = snapshot && prev ? snapshot.steps - prev.steps : 0;
   const prevPc = prev?.pc;
+  const prevSegment = arch && prev ? segmentFor(arch, prev.regs, "code") : undefined;
   const steps = snapshot?.steps;
   useEffect(() => {
     if (delta !== 1 || prevPc === undefined || steps === undefined) {
@@ -26,13 +30,13 @@ export function ExplainPanel() {
       return;
     }
     let live = true;
-    void disassemble(prevPc, 1).then((list) => {
+    void disassemble(prevPc, 1, prevSegment).then((list) => {
       if (live) setInstr({ steps, decoded: list[0] });
     });
     return () => {
       live = false;
     };
-  }, [delta, prevPc, steps, disassemble]);
+  }, [delta, prevPc, prevSegment, steps, disassemble]);
 
   const decoded = instr && instr.steps === steps ? instr.decoded : undefined;
   const ex = useMemo(
@@ -65,11 +69,23 @@ export function ExplainPanel() {
         {decoded && (
           <div className="font-mono" data-testid="explain-instr">
             <span className="text-muted-foreground">
-              {decoded.bytes.length > 0
-                ? [...decoded.bytes]
-                    .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
-                    .join(" ")
-                : ""}
+              <InstrBytes
+                bytes={decoded.bytes}
+                {...(arch.disassembler.breakdown && prev && prevPc !== undefined
+                  ? {
+                      onExplain: (byte: number | undefined) =>
+                        useInstructionStore.getState().open({
+                          addr: prevPc,
+                          bytes: decoded.bytes,
+                          ...(prevSegment !== undefined && { segment: prevSegment }),
+                          regs: prev.regs,
+                          // The values are from before the step: they are the ones it used.
+                          atPc: true,
+                          ...(byte !== undefined && { byte }),
+                        }),
+                    }
+                  : {})}
+              />
             </span>{" "}
             <span className="font-semibold text-amber-700 dark:text-amber-200">{decoded.text}</span>
           </div>

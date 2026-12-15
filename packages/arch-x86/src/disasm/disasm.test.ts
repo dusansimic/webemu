@@ -14,7 +14,7 @@ function dis(
   mem.writeRange(cs * 16 + ip, Uint8Array.from(bytes));
   const sym = opts.sym;
   return x86Disassembler.decode(bus, cs * 16 + ip, {
-    mode: { cs },
+    segment: cs,
     ...(sym ? { symbolFor: (a: number) => sym[a] } : {}),
   });
 }
@@ -246,5 +246,26 @@ describe("x86 disassembler flow and target", () => {
     expect(at([0xe9, 0xfd, 0xff])).toBe("JMP NEAR 0100h");
     expect(at([0xe9, 0x00, 0x10])).toBe("JMP 1103h");
     expect(at([0xe8, 0x0a, 0x00])).toBe("CALL 010Dh");
+  });
+});
+
+describe("code segment context", () => {
+  function at(addr: number, bytes: number[], segment?: number) {
+    const mem = new FlatMemory(1 << 20);
+    const bus = new BasicBus(mem, { endianness: "little", addressBits: 20 });
+    mem.writeRange(addr, Uint8Array.from(bytes));
+    return x86Disassembler.decode(bus, addr, segment === undefined ? {} : { segment });
+  }
+
+  it("shows the offset inside the given segment", () => {
+    const d = at(0x7100, [0xeb, 0x01], 0x700);
+    expect(d.text).toBe("JMP 0103h");
+    expect(d.target).toBe(0x7103);
+  });
+
+  it("falls back to the low 16 bits when the address is outside the segment", () => {
+    expect(at(0x7100, [0xeb, 0x01], 0x900).text).toBe("JMP 7103h"); // below the segment
+    expect(at(0x20000, [0xeb, 0x01], 0x700).text).toBe("JMP 0003h"); // 64 KiB beyond
+    expect(at(0x7100, [0xeb, 0x01]).text).toBe("JMP 7103h");
   });
 });

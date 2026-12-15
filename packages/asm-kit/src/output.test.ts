@@ -66,4 +66,18 @@ describe("OutputBuilder", () => {
     o.endLine(1);
     expect(o.listing).toEqual([]);
   });
+
+  it("marks only the lines that emitted code", () => {
+    const o = new OutputBuilder();
+    o.beginLine("a.asm", 1, "mov ax, 1");
+    o.emit(0x100, [1, 2], { ...info(1), code: { segment: 0x70 } });
+    o.endLine();
+    o.beginLine("a.asm", 2, "db 1");
+    o.emit(0x102, [1], info(2));
+    o.endLine();
+    o.beginLine("a.asm", 3, "lbl:");
+    o.endLine(0x103);
+    expect(o.listing.map((l) => l.code)).toEqual([{ segment: 0x70 }, undefined, undefined]);
+    expect(o.listing[1]).not.toHaveProperty("code");
+  });
 });

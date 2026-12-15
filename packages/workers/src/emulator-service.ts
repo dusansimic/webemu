@@ -222,15 +222,18 @@ export class EmulatorService implements EmulatorApi {
     return this.machine?.getViews() ?? {};
   }
 
-  async disassemble(addr: number, count: number): Promise<DecodedInstr[]> {
+  async disassemble(addr: number, count: number, segment?: number): Promise<DecodedInstr[]> {
     this.requireInit();
     const machine = this.machine as Machine;
+    const role = machine.arch.segmentRoles?.code;
+    const seg = segment ?? (role ? Number(machine.cpu.getReg(role)) : undefined);
+    const ctx = seg === undefined ? undefined : { segment: seg };
     const limit = machine.memory.size;
     const peek = peekView(machine.bus, machine.arch.endianness);
     const out: DecodedInstr[] = [];
     let a = addr;
     for (let i = 0; i < count && a >= 0 && a < limit; i++) {
-      const d = machine.arch.disassembler.decode(peek, a);
+      const d = machine.arch.disassembler.decode(peek, a, ctx);
       out.push(d);
       a += Math.max(1, d.len);
     }

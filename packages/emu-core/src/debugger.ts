@@ -172,7 +172,14 @@ export class Debugger {
   }
 
   private decodeHere(): DecodedInstr {
-    return this.machine.arch.disassembler.decode(this.peekBus, this.machine.cpu.pc());
+    const { arch, cpu } = this.machine;
+    const role = arch.segmentRoles?.code;
+    const segment = role ? Number(cpu.getReg(role)) : undefined;
+    return arch.disassembler.decode(
+      this.peekBus,
+      cpu.pc(),
+      segment === undefined ? undefined : { segment },
+    );
   }
 
   private stop(reason: StopInfo["reason"], extra: Partial<StopInfo> = {}): StopInfo {

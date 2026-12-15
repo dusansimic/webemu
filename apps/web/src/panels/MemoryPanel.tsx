@@ -16,6 +16,7 @@ import {
 } from "@/lib/memoryView";
 import { cn } from "@/lib/utils";
 import { useInspectorStore } from "@/stores/inspectorStore";
+import { useMemoryViewStore } from "@/stores/memoryViewStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { GotoInput } from "./memoryGoto";
@@ -127,15 +128,47 @@ export function MemoryPanel() {
   const scrollToAddr = (addr: number, align: "start" | "auto" = "auto") =>
     virt.scrollToIndex(Math.floor(addr / BYTES_PER_ROW), { align });
 
-  // Start at the loaded image.
+  // Start at the loaded image (once for each program, also under StrictMode's double effects).
   const firstLoad = program?.chunks[0]?.loadAddr;
+  const startedFor = useRef<unknown>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per program
   useEffect(() => {
-    if (firstLoad === undefined) return;
+    if (firstLoad === undefined || startedFor.current === program) return;
+    startedFor.current = program;
     setCursor(firstLoad);
     setAnchor(firstLoad);
     virt.scrollToIndex(Math.floor(firstLoad / BYTES_PER_ROW), { align: "start" });
   }, [firstLoad, program]);
+
+  // The panel can be hidden (another tab, mobile): the grid has a size only when it is shown.
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const check = () => setShown(el.clientHeight > 0);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // "Show in memory" request from the instruction dialog. Declared after the effect above, so
+  // it wins on the first render. It waits until the grid is visible; then it is cleared.
+  const request = useMemoryViewStore((s) => s.request);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one run for each request
+  useEffect(() => {
+    if (!request || !shown) return;
+    const last = 2 ** addressBits - 1;
+    const lo = Math.max(0, Math.min(last, request.addr));
+    const hi = Math.max(lo, Math.min(last, request.addr + request.size - 1));
+    setCursor(lo);
+    setAnchor(hi);
+    setNibble(null);
+    virt.scrollToIndex(Math.max(0, Math.floor(lo / BYTES_PER_ROW) - 2), { align: "start" });
+    scrollRef.current?.focus({ preventScroll: true });
+    useMemoryViewStore.getState().clear(request.id);
+  }, [request, shown]);
 
   if (!arch) return <div className="p-3 text-sm text-muted-foreground">No architecture.</div>;
 
@@ -348,6 +381,12 @@ export function MemoryPanel() {
                         data-testid={`mem-${a}`}
                         data-addr={a}
                         data-changed={c.age < FADE_STEPS ? "true" : undefined}
+                        data-cursor={a === cursor ? "true" : undefined}
+                        data-selected={
+                          selLo !== null && selHi !== null && a >= selLo && a <= selHi
+                            ? "true"
+                            : undefined
+                        }
                         data-pc={c.isPc ? "true" : undefined}
                         data-sp={c.isSp ? "true" : undefined}
                         data-symbol={c.sym}

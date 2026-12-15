@@ -10,6 +10,7 @@ import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { mockLayout, mockScroll } from "@/test/memoryLayout";
 import { DisasmPanel } from "./DisasmPanel";
+import { ExplainPanel } from "./ExplainPanel";
 import { MemoryPanel } from "./MemoryPanel";
 
 vi.mock("@/workers/client", async (orig) => {
@@ -159,6 +160,16 @@ describe("DisasmPanel", () => {
     expect(screen.getAllByTestId("live-label").some((l) => l.textContent === "start:")).toBe(true);
   });
 
+  test("live mode shows jump targets as offsets in the code segment", async () => {
+    await load("org 100h\nstart: jmp fwd\nnop\nfwd: nop\nhlt\n");
+    render(<DisasmPanel />);
+    fireEvent.click(screen.getByTestId("mode-live"));
+    await waitFor(async () => {
+      const rows = await screen.findAllByTestId("live-row");
+      expect(rows[0]?.textContent).toContain("JMP 0103h");
+    });
+  });
+
   test("live breakpoint toggle writes a source-line breakpoint", async () => {
     const program = await load(sample("hello"));
     render(<DisasmPanel />);
@@ -293,5 +304,19 @@ describe("MemoryPanel", () => {
     fireEvent.keyDown(grid, { key: "F" });
     expect(screen.getByTestId("memory-status").textContent).toContain("disabled while");
     expect(Array.from(await useSessionStore.getState().readMemory(base, 1))[0]).not.toBe(0xff);
+  });
+});
+
+describe("ExplainPanel", () => {
+  test("disassembles the executed instruction with the code segment from before the step", async () => {
+    await load("org 100h\nstart: db 0EAh, 0, 0, 0, 9\n");
+    const orig = useSessionStore.getState().disassemble;
+    const spy = vi.fn(orig);
+    useSessionStore.setState({ disassemble: spy });
+    render(<ExplainPanel />);
+    const pc0 = useSessionStore.getState().snapshot!.pc;
+    await step(1); // far jump: CS changes to 0900h
+    expect(useSessionStore.getState().snapshot!.regs.CS).toBe(0x900n);
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(pc0, 1, 0x700));
   });
 });

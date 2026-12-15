@@ -7,20 +7,13 @@ import type {
 } from "@webemu/emu-core";
 import { Decoded, decodeInto, SEG_NONE } from "../decode/decoder";
 import { K, type Kind } from "../decode/tables";
+import { breakdownInstr } from "./breakdown";
+import { EA, hexNum, R8, R16, SEGS, splitAddress } from "./common";
 
-const R8 = ["AL", "CL", "DL", "BL", "AH", "CH", "DH", "BH"] as const;
-const R16 = ["AX", "CX", "DX", "BX", "SP", "BP", "SI", "DI"] as const;
-const SEGS = ["ES", "CS", "SS", "DS"] as const;
-const EA = ["BX+SI", "BX+DI", "BP+SI", "BP+DI", "SI", "DI", "BP", "BX"] as const;
+export { hexNum };
 
 /** Prefix bytes beyond this are reported as a stray `DB` byte instead of an instruction. */
 const MAX_PREFIX_RUN = 14;
-
-/** `0105h`-style number: upper-case hex, zero-padded, leading `0` if it would start with a letter. */
-export function hexNum(v: number, digits: number): string {
-  const s = (v >>> 0).toString(16).toUpperCase().padStart(digits, "0");
-  return `${/^[A-F]/.test(s) ? "0" : ""}${s}h`;
-}
 
 const SIZE_DEFINING = new Set<Kind>([K.Gb, K.Gv, K.Sw, K.AL, K.AX, K.Rb, K.Rv, K.Rs]);
 
@@ -46,16 +39,7 @@ function memText(d: Decoded, seg: boolean): string {
 export const x86Disassembler: Disassembler = {
   maxInstrBytes: 6,
   decode(bus: ReadOnlyBus, addr: number, ctx?: DecodeCtx): DecodedInstr {
-    const modeCs = ctx?.mode?.cs;
-    let cs: number;
-    let ip: number;
-    if (typeof modeCs === "number") {
-      cs = modeCs & 0xffff;
-      ip = (addr - cs * 16) & 0xffff;
-    } else {
-      ip = addr & 0xffff;
-      cs = ((addr - ip) >>> 4) & 0xffff;
-    }
+    const { cs, ip } = splitAddress(addr, ctx?.segment);
     const base = cs * 16;
     const d = decodeInto(scratch, bus, base, ip, MAX_PREFIX_RUN);
 
@@ -204,5 +188,8 @@ export const x86Disassembler: Disassembler = {
     };
     if (target !== undefined && info.branch) out.target = target;
     return out;
+  },
+  breakdown(bytes, addr, ctx) {
+    return breakdownInstr(x86Disassembler.decode, bytes, addr, ctx);
   },
 };

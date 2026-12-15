@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router";
+import { InstructionDialog } from "@/ide/InstructionDialog";
 import { Toolbar } from "@/ide/Toolbar";
 import { useShortcuts } from "@/ide/useShortcuts";
 import { DockLayout } from "@/layout/DockLayout";
@@ -7,6 +8,8 @@ import { MobileLayout } from "@/layout/MobileLayout";
 import { useMediaQuery } from "@/lib/hooks";
 import { useEditorStore } from "@/stores/editorStore";
 import { useInspectorStore } from "@/stores/inspectorStore";
+import { useInstructionStore } from "@/stores/instructionStore";
+import { useMemoryViewStore } from "@/stores/memoryViewStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
 
@@ -21,6 +24,9 @@ export function IdePage() {
   useEffect(() => {
     let live = true;
     setPhase("loading");
+    // The dialog shows values of the previous project: close it, drop pending requests.
+    useInstructionStore.getState().close();
+    useMemoryViewStore.setState({ request: null });
     const project = useProjectStore.getState();
     const session = useSessionStore.getState();
     (async () => {
@@ -54,6 +60,7 @@ export function IdePage() {
     <div className="flex h-screen flex-col bg-background">
       <Toolbar />
       {mobile ? <MobileLayout /> : <DockLayout />}
+      <InstructionDialog />
     </div>
   );
 }

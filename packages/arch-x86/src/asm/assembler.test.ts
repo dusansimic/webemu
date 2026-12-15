@@ -499,6 +499,58 @@ describe("listing", () => {
   });
 });
 
+describe("listing code marker", () => {
+  it("is present for instructions and absent for data and empty rows", () => {
+    const src = [
+      "; header", // 1
+      "org 100h", // 2
+      "start:", // 3
+      " mov ax, 1", // 4
+      "msg db 'hi'", // 5
+      "w dw 1, 2", // 6
+      " rep", // 7: prefix only
+      " movsb", // 8
+      "x: nop ; c", // 9
+      " align 16", // 10
+      "",
+    ].join("\n");
+    const p = asm(src);
+    noErrors(p);
+    const has = p.listing.map((l) => l.code !== undefined);
+    expect(has).toEqual([false, false, false, true, false, false, true, true, true, true, false]);
+    expect(p.listing[3]?.code).toEqual({ segment: 0x700 });
+    expect(p.listing[5]?.code).toBeUndefined();
+  });
+
+  it("marks .STARTUP and .EXIT and uses the segment of the row in an EXE program", () => {
+    const p = asm(
+      ".model small\n.stack 100h\n.data\nmsg db 'x'\n.code\nmain proc\n .startup\n mov dx, offset msg\n .exit\nmain endp\nend main\n",
+    );
+    noErrors(p);
+    const row = (t: string) => p.listing.find((l) => l.text.trim() === t);
+    expect(row(".startup")?.code?.segment).toBeDefined();
+    expect(row(".exit")?.code?.segment).toBe(row("mov dx, offset msg")?.code?.segment);
+    expect(row("msg db 'x'")?.code).toBeUndefined();
+    expect(row(".data")?.code).toBeUndefined();
+    const sym = p.symbols.find((x) => x.name === "main");
+    expect(row(".exit")?.code?.segment).toBe(Math.floor((sym?.addr ?? 0) / 16));
+  });
+
+  it("marks macro expansions that contain instructions", () => {
+    const p = asm("org 100h\nm macro\n nop\nendm\n m\n db 1\n");
+    noErrors(p);
+    const expanded = p.listing.filter((l) => l.code !== undefined);
+    expect(expanded.map((l) => [l.line, l.text.trim()])).toEqual([[3, "nop"]]);
+    expect(expanded[0]?.code).toEqual({ segment: 0x700 });
+    expect(p.listing.find((l) => l.text.trim() === "db 1")?.code).toBeUndefined();
+  });
+
+  it("does not change the emitted bytes", () => {
+    const p = asm("org 100h\nmov ax, 1\nmsg db 'hi'\nrep movsb\n");
+    expect(code(p)).toBe("b8010068 69f3a4".replace(" ", ""));
+  });
+});
+
 describe("source map", () => {
   it("covers every emitted byte exactly once with correct columns", () => {
     const p = asm("org 100h\n  mov ax, 1 ; c\n  rep movsb\nmsg db 1, 2, 3\n");

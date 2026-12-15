@@ -50,7 +50,12 @@ export function DockLayout() {
     });
   };
 
-  useEffect(() => () => useLayoutStore.getState().setDockApi(null), []);
+  // StrictMode runs this cleanup once right after the first mount, after `onReady` has set the
+  // api. Set it again on every mount, or `openPanel` would act as on mobile.
+  useEffect(() => {
+    if (apiRef.current) useLayoutStore.getState().setDockApi(apiRef.current);
+    return () => useLayoutStore.getState().setDockApi(null);
+  }, []);
 
   useEffect(() => {
     if (resetNonce === lastReset.current) return;
