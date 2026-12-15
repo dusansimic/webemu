@@ -510,6 +510,32 @@ describe("INT 21h", () => {
     expect(screenRows(m).slice(0, 2)).toEqual(["one", "two"]);
   });
 
+  it("0Ah reports partial progress as incomplete and completion as complete", () => {
+    const m = loadSource(
+      com("    mov dx, offset buf\n    mov ah, 0Ah\n    int 21h\n    hlt", "buf db 6, 0, 8 dup(0)"),
+    );
+    m.step();
+    m.step();
+    expect(m.step()).toEqual({ kind: "wait-input" });
+    m.input(key("a"));
+    expect(m.step()).toEqual({ kind: "ok", incomplete: true });
+    expect(m.step()).toEqual({ kind: "wait-input" });
+    m.input(key("\r"));
+    expect(m.step()).toEqual({ kind: "ok" });
+    expect(m.step().kind).toBe("halt");
+  });
+
+  it("0Ah with a buffer size of 0 warns and reads nothing", () => {
+    const { m, r } = exec(
+      "    mov dx, offset buf\n    mov ah, 0Ah\n    int 21h",
+      "buf db 0, 0, 4 dup(0)",
+    );
+    expect(r.last.kind).toBe("halt");
+    const lines = (m.getViews() as PcDosViews).console.lines.filter((l) => l.includes("AH=0Ah"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("buffer size");
+  });
+
   it("2Ah/2Ch return date and time, 30h the DOS version", () => {
     const now = new Date(2023, 11, 25, 7, 8, 9, 450); // Monday
     const m = loadSource(

@@ -298,7 +298,14 @@ export interface Memory {
 // ───────────────────────────────────── cpu ───────────────────────────────────
 
 export type StepResult =
-  | { kind: "ok" }
+  | {
+      kind: "ok";
+      /**
+       * Progress was made, but the PC did not advance: the same instruction must run again
+       * (for example a DOS line input that has used the keys typed so far).
+       */
+      incomplete?: boolean;
+    }
   | { kind: "halt" }
   | { kind: "trap"; vector: number }
   | { kind: "hle"; service: number }

@@ -332,7 +332,10 @@ function bufferedInput(c: Hle): HleOutcome {
   const bus = c.bus;
   const buf = c.linear(c.ds, c.dx);
   const max = bus.read8(buf);
-  if (max === 0) return "done";
+  if (max === 0) {
+    c.sink.warn("INT 21h AH=0Ah: the buffer size (byte 0 at DS:DX) is 0, so no input is read");
+    return "done";
+  }
   const marker = bus.read32(BDA.lineInputMarker);
   const resuming = marker === buf + 1;
   if (peekKey(bus) < 0) return "wait";

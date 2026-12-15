@@ -38,8 +38,9 @@ export interface EmulatorServiceOptions {
  *   journaled (the Debugger has no API for that), so they CLEAR the step-back
  *   history (`canStepBack` becomes false) to keep undo consistent.
  * - A run that stops on `wait-input` remembers its mode; `input()` while
- *   waiting resumes it automatically. When stepping, `input()` only queues
- *   the key, so the next step succeeds.
+ *   waiting resumes it automatically. A step that waits for input is continued
+ *   by `input()` with the same goal and stops when the step is complete.
+ *   `pause()` while waiting cancels either and leaves the status `paused`.
  * - A halted/faulted machine stays so until `reset`/`load`/`stepBack`.
  * - Events are only built when a subscriber exists.
  */
@@ -148,10 +149,10 @@ export class EmulatorService implements EmulatorApi {
       await loop;
       return this.lastStop ?? { reason: "pause", pc: this.pc() };
     }
-    if (this.resumeOnInput) {
-      // waiting for input in run mode: cancel the pending auto-resume
+    if (this.dbg?.getStatus() === "waiting-input") {
+      // waiting for input (run or step): cancel the pending continuation
       this.resumeOnInput = false;
-      return this.finishStop({ reason: "pause", pc: this.pc() });
+      return this.finishStop(this.dbg.pause());
     }
     return { reason: "pause", pc: this.pc() };
   }
@@ -168,9 +169,13 @@ export class EmulatorService implements EmulatorApi {
   async input(ev: KeyInput): Promise<void> {
     this.requireInit();
     this.machine?.input(ev);
-    if (this.resumeOnInput && !this.loop && this.dbg?.getStatus() === "waiting-input") {
+    if (this.loop || this.dbg?.getStatus() !== "waiting-input") return;
+    if (this.resumeOnInput) {
       this.startLoop();
+      return;
     }
+    const info = this.dbg.continueStep();
+    if (info) this.finishStop(info);
   }
 
   async setDeviceInput(deviceId: string, value: number): Promise<void> {

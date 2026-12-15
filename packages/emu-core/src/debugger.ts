@@ -68,6 +68,10 @@ export class Debugger {
   private writeHit: string | undefined;
   private hasPcBps = false;
   private hasWriteBps = false;
+  /** True while the last executed step made progress but must run again at the same PC. */
+  private incomplete = false;
+  /** Continues a step that stopped on `wait-input` with the same goal. */
+  private resumeStep: (() => StopInfo) | null = null;
   private readonly regSize: number;
   private readonly fastRegs: boolean;
   private readonly fastFlow: boolean;
@@ -147,6 +151,8 @@ export class Debugger {
     this.callStack = [];
     this.steps = 0;
     this.lastRegs = null;
+    this.incomplete = false;
+    this.resumeStep = null;
     this.status = "paused";
   }
 
@@ -199,6 +205,7 @@ export class Debugger {
     if (machineExtra !== undefined) journal.setExtra(machineExtra);
     if (this.hasWriteBps) this.writeHit = undefined;
     const res: StepResult = machine.step();
+    this.incomplete = res.kind === "ok" && res.incomplete === true;
     // Consume the cpu's flow hook exactly once per machine step (it is consume-once).
     const flow: InstrFlow = instr ? instr.flow : (cpu.lastFlow?.() ?? "next");
 
@@ -300,14 +307,33 @@ export class Debugger {
   // ───────────────────────────────── stepping ───────────────────────────────
 
   stepInto(): StopInfo {
+    this.resumeStep = null;
+    return this.stepIntoCore();
+  }
+
+  /** Run the instruction to completion: repeat it while it reports partial progress. */
+  private stepIntoCore(): StopInfo {
     const b = this.blocked();
     if (b) return b;
-    const o = this.execOne();
+    let o = this.execOne();
+    while (o.kind === "ok" && this.incomplete) o = this.execOne();
     if (o.kind === "ok") {
       this.status = "paused";
       return this.stop("step");
     }
+    if (o.kind === "wait-input") this.resumeStep = () => this.stepIntoCore();
     return this.outcomeToStop(o) ?? this.stop("step");
+  }
+
+  /**
+   * Continue a step that stopped on `wait-input` (call it after input arrived). Returns `null`
+   * when no step is waiting. The step keeps its goal and may wait again.
+   */
+  continueStep(): StopInfo | null {
+    const resume = this.resumeStep;
+    if (!resume) return null;
+    this.resumeStep = null;
+    return resume();
   }
 
   /** Step over calls/interrupts/REP: run until control is back after the instruction. */
@@ -337,8 +363,13 @@ export class Debugger {
 
   /** Execute at least one instruction, then until `done()`; honours breakpoints and the budget. */
   private runUntil(maxInstr: number, done: () => boolean): StopInfo {
+    this.resumeStep = null;
+    return this.runUntilCore(maxInstr, done);
+  }
+
+  private runUntilCore(maxInstr: number, done: () => boolean): StopInfo {
     for (let n = 0; n < maxInstr; n++) {
-      if (n > 0 && this.hasPcBps) {
+      if (n > 0 && this.hasPcBps && !this.incomplete) {
         const id = this.pcBps.get(this.machine.cpu.pc());
         if (id !== undefined) {
           this.status = "paused";
@@ -347,7 +378,10 @@ export class Debugger {
       }
       const o = this.execOne();
       const stopInfo = this.outcomeToStop(o);
-      if (stopInfo) return stopInfo;
+      if (stopInfo) {
+        if (o.kind === "wait-input") this.resumeStep = () => this.runUntilCore(maxInstr, done);
+        return stopInfo;
+      }
       if (done()) {
         this.status = "paused";
         return this.stop("step");
@@ -360,6 +394,8 @@ export class Debugger {
   /** Undo `n` steps using the journal. */
   stepBack(n = 1): StopInfo {
     const { journal } = this;
+    this.resumeStep = null;
+    this.incomplete = false;
     for (let i = 0; i < n; i++) {
       if (!journal.canUndo) {
         this.status = "paused";
@@ -395,6 +431,7 @@ export class Debugger {
   runSlice(opts: RunSliceOptions): StopInfo | null {
     const b = this.blocked();
     if (b) return b;
+    this.resumeStep = null;
     const start = opts.now();
     let skipBp = false;
     if (this.status !== "running") {
@@ -402,7 +439,7 @@ export class Debugger {
       skipBp = true;
     }
     for (let i = 0; i < opts.maxInstr; i++) {
-      if (!skipBp && this.hasPcBps) {
+      if (!skipBp && this.hasPcBps && !this.incomplete) {
         const id = this.pcBps.get(this.machine.cpu.pc());
         if (id !== undefined) {
           this.status = "paused";
@@ -422,7 +459,8 @@ export class Debugger {
 
   /** Stop a running run. */
   pause(): StopInfo {
-    if (this.status === "running") this.status = "paused";
+    if (this.status === "running" || this.status === "waiting-input") this.status = "paused";
+    this.resumeStep = null;
     return this.stop("pause");
   }
 

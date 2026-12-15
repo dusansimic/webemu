@@ -242,7 +242,7 @@ export class PcDosMachine implements Machine {
       out = "done";
     }
     if (out === "halt") return { kind: "halt" };
-    if (out === "retry") return { kind: "ok" };
+    if (out === "retry") return { kind: "ok", incomplete: true };
     if (viaInt) {
       cpu.ip = (cpu.ip + 2) & 0xffff;
     } else {

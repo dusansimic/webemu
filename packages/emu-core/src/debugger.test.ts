@@ -260,6 +260,171 @@ describe("wait-input", () => {
   });
 });
 
+const keyQ = {
+  key: "q",
+  code: "KeyQ",
+  ascii: 0x71,
+  scan: 0,
+  shift: false,
+  ctrl: false,
+  alt: false,
+};
+
+/** A debugger on a fresh toy8 machine running `src`. */
+function toyDebugger(src: string) {
+  const p = assembleToy8({ files: { "w.t8": src }, entry: "w.t8" });
+  expect(p.diagnostics).toEqual([]);
+  const mm = createToy8Machine();
+  const d = new Debugger(mm);
+  d.load(p);
+  return { p, mm, d };
+}
+
+describe("continueStep", () => {
+  it("returns null when no step is waiting", () => {
+    expect(dbg.continueStep()).toBeNull();
+    dbg.stepInto();
+    expect(dbg.continueStep()).toBeNull();
+  });
+
+  it("completes a step into that waited for input", () => {
+    const { mm, d } = toyDebugger("start: getkey\n hlt\n");
+    expect(d.stepInto().reason).toBe("wait-input");
+    mm.input(keyQ);
+    expect(d.continueStep()).toEqual({ reason: "step", pc: 1 });
+    expect(mm.cpu.getReg("A")).toBe(0x71n);
+    expect(d.getStatus()).toBe("paused");
+    expect(d.continueStep()).toBeNull();
+  });
+
+  it("waits again when the key is not there yet", () => {
+    const { d } = toyDebugger("start: getkey\n hlt\n");
+    d.stepInto();
+    expect(d.continueStep()?.reason).toBe("wait-input");
+    expect(d.getStatus()).toBe("waiting-input");
+  });
+
+  it("step over a call whose callee waits stops after the call", () => {
+    const { p, mm, d } = toyDebugger("start: call sub\n hlt\nsub: getkey\n ret\n");
+    const hltAddr = p.sourceMap.find((e) => e.line === 2)?.addr ?? -1;
+    expect(d.stepOver().reason).toBe("wait-input");
+    mm.input(keyQ);
+    expect(d.continueStep()).toEqual({ reason: "step", pc: hltAddr });
+    expect(d.snapshot().callStack).toEqual([]);
+  });
+
+  it("step out keeps its goal across the wait", () => {
+    const { p, mm, d } = toyDebugger("start: call sub\n hlt\nsub: getkey\n ret\n");
+    const hltAddr = p.sourceMap.find((e) => e.line === 2)?.addr ?? -1;
+    d.stepInto();
+    expect(d.stepOut().reason).toBe("wait-input");
+    mm.input(keyQ);
+    expect(d.continueStep()).toEqual({ reason: "step", pc: hltAddr });
+  });
+
+  it("is cleared by stepBack, pause, reset and a new step", () => {
+    const { p, mm, d } = toyDebugger("start: lda 1\n getkey\n hlt\n");
+    const wait = () => {
+      d.load(p);
+      d.stepInto();
+      expect(d.stepInto().reason).toBe("wait-input");
+    };
+    wait();
+    d.stepBack();
+    expect(d.continueStep()).toBeNull();
+    wait();
+    d.pause();
+    expect(d.continueStep()).toBeNull();
+    wait();
+    d.load(p);
+    expect(d.continueStep()).toBeNull();
+    wait();
+    mm.input(keyQ);
+    d.stepInto(); // a new step replaces the waiting one
+    expect(d.continueStep()).toBeNull();
+  });
+
+  it("pause() from waiting-input gives paused and stepping works afterwards", () => {
+    const { mm, d } = toyDebugger("start: getkey\n hlt\n");
+    d.stepInto();
+    expect(d.getStatus()).toBe("waiting-input");
+    expect(d.pause().reason).toBe("pause");
+    expect(d.getStatus()).toBe("paused");
+    mm.input(keyQ);
+    expect(d.stepInto().reason).toBe("step");
+    expect(mm.cpu.getReg("A")).toBe(0x71n);
+  });
+});
+
+describe("incomplete steps", () => {
+  /** Make the instruction at `pc` need `parts` machine steps before the PC moves on. */
+  function partial(parts: number) {
+    const { p, mm, d } = toyDebugger("start: lda 1\n add 1\n hlt\n");
+    const second = p.sourceMap.find((e) => e.line === 2)?.addr ?? -1;
+    const real = mm.step.bind(mm);
+    let left = parts;
+    mm.step = () => {
+      if (mm.cpu.pc() === second && left > 0) {
+        left--;
+        return { kind: "ok", incomplete: true };
+      }
+      return real();
+    };
+    return { second, d, mm };
+  }
+
+  it("stepInto repeats an incomplete instruction until it completes", () => {
+    const { second, d, mm } = partial(3);
+    d.stepInto();
+    expect(d.stepInto()).toEqual({ reason: "step", pc: second + 2 });
+    expect(mm.cpu.getReg("A")).toBe(2n);
+  });
+
+  it("runSlice ignores a pc breakpoint while the instruction is incomplete", () => {
+    const { second, d } = partial(3);
+    d.setBreakpoints([{ id: "b", kind: "pc", addr: second, enabled: true }]);
+    d.stepInto();
+    // one instruction per slice, like a run with a delay: the status stays "running"
+    const now = clock();
+    const reasons: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const r = d.runSlice({ maxInstr: 1, deadlineMs: 1e9, now });
+      if (r) {
+        reasons.push(r.reason);
+        break;
+      }
+    }
+    expect(reasons).toEqual(["halt"]);
+  });
+
+  it("runUntil ignores a pc breakpoint while the instruction is incomplete", () => {
+    const { p, mm, d } = toyDebugger("start: call sub\n hlt\nsub: add 1\n ret\n");
+    const sub = p.symbols.find((s) => s.name === "sub")?.addr ?? -1;
+    const real = mm.step.bind(mm);
+    let left = 2;
+    mm.step = () => {
+      if (mm.cpu.pc() === sub && left > 0) {
+        left--;
+        return { kind: "ok", incomplete: true };
+      }
+      return real();
+    };
+    d.stepInto(); // into the call
+    d.setBreakpoints([{ id: "b", kind: "pc", addr: sub, enabled: true }]);
+    expect(d.stepOut().reason).toBe("step");
+    expect(left).toBe(0);
+  });
+
+  it("stepBack clears the incomplete state", () => {
+    const { second, d } = partial(1);
+    d.runSlice({ maxInstr: 2, deadlineMs: 1e9, now: clock() }); // leaves incomplete set
+    d.stepBack(2);
+    d.setBreakpoints([{ id: "b", kind: "pc", addr: second, enabled: true }]);
+    // run from the start: the breakpoint at `second` must hit
+    expect(d.runSlice({ maxInstr: 10, deadlineMs: 1e9, now: clock() })?.reason).toBe("breakpoint");
+  });
+});
+
 describe("stepBack", () => {
   it("restores registers and memory exactly through the whole program", () => {
     const states = [snapshotState()];
