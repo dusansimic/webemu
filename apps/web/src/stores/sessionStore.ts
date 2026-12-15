@@ -69,7 +69,7 @@ export interface SessionState {
   writeMemory(addr: number, bytes: Uint8Array): Promise<void>;
   readMemory(addr: number, len: number): Promise<Uint8Array>;
   /** Linear disassembly of `count` instructions from the live memory (empty on failure). */
-  disassemble(addr: number, count: number): Promise<DecodedInstr[]>;
+  disassemble(addr: number, count: number, segment?: number): Promise<DecodedInstr[]>;
   input(ev: KeyInput): Promise<void>;
   /** Set an input device's value (e.g. toggle a switch); the machine publishes the new view. */
   setDeviceInput(deviceId: string, value: number): Promise<void>;
@@ -477,10 +477,10 @@ export function createSessionStore(deps: SessionDeps): SessionStore {
         return svc().emu.readMemory(addr, len);
       },
 
-      async disassemble(addr, count) {
+      async disassemble(addr, count, segment) {
         try {
           await ensureInit();
-          return await svc().emu.disassemble(addr, count);
+          return await svc().emu.disassemble(addr, count, segment);
         } catch {
           return [];
         }

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { computeControls } from "@/lib/controls";
+import { useInstructionStore } from "@/stores/instructionStore";
 import { useSessionStore } from "@/stores/sessionStore";
 
 /** Global IDE keyboard shortcuts (F5/F7/F8/F9/F10, Shift+F11, Ctrl+Shift+F5). */
@@ -7,13 +8,28 @@ export function useShortcuts(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useSessionStore.getState();
-      const c = computeControls({
+      const base = computeControls({
         loaded: !!s.program,
         stale: s.stale,
         assembling: s.assembling,
         status: s.status,
         canStepBack: s.snapshot?.canStepBack ?? false,
       });
+      // The instruction dialog shows frozen values: while it is open the keys do nothing
+      // (they are still taken, so F5 does not reload the page).
+      const c = useInstructionStore.getState().request
+        ? {
+            ...base,
+            assemble: false,
+            stepInto: false,
+            stepOver: false,
+            stepOut: false,
+            stepBack: false,
+            run: false,
+            pause: false,
+            reset: false,
+          }
+        : base;
       let handled = true;
       if (e.key === "F5" && e.shiftKey && e.ctrlKey) {
         if (c.reset) void s.reset();

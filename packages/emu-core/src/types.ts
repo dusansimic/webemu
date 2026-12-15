@@ -110,6 +110,8 @@ export interface ListingLine {
   file: string;
   line: number;
   text: string;
+  /** Present only when the row contains instructions. `segment` is the segment of that row. */
+  code?: { segment?: number };
 }
 
 export interface AssembledProgram {
@@ -183,6 +185,11 @@ export type InstrFlow =
 export interface DecodeCtx {
   /** Architecture-specific mode info (operand size, …). */
   mode?: Record<string, unknown>;
+  /**
+   * Code segment value of the address being decoded (segmented architectures). The
+   * disassembler uses it when `addr - segment * 16` is a valid offset in the segment.
+   */
+  segment?: number;
   /** Symbol lookup for pretty-printing targets. */
   symbolFor?(addr: number): string | undefined;
 }
@@ -202,6 +209,47 @@ export interface DecodedInstr {
 export interface Disassembler {
   decode(bus: ReadOnlyBus, addr: number, ctx?: DecodeCtx): DecodedInstr;
   maxInstrBytes: number;
+  /** Explain one instruction. Absent: the UI shows no explain button. */
+  breakdown?(bytes: Uint8Array, addr: number, ctx?: BreakdownCtx): InstrBreakdown;
+}
+
+/** Context for {@link Disassembler.breakdown}: decode context plus known register values. */
+export interface BreakdownCtx extends DecodeCtx {
+  regs?: Record<string, bigint>;
+}
+
+/** Explanation of one instruction, made by the architecture plugin. */
+export interface InstrBreakdown {
+  instr: DecodedInstr;
+  /** One short sentence, for example "Jump if ZF = 1". */
+  summary: string;
+  /** In byte order; together they cover all bytes. */
+  parts: InstrPart[];
+  addresses: InstrAddress[];
+}
+
+export interface InstrPart {
+  kind: "prefix" | "opcode" | "modrm" | "displacement" | "immediate" | "distance" | "address";
+  /** Byte range in the instruction. */
+  start: number;
+  len: number;
+  title: string;
+  meaning: string;
+  bits?: { hi: number; lo: number; name: string; meaning: string }[];
+}
+
+export interface InstrAddress {
+  role: "target" | "operand" | "pointer" | "vector";
+  /** The calculation, in order. Values can be negative. */
+  terms: { label: string; value: number }[];
+  offset: number;
+  segment?: number;
+  segmentName?: string;
+  /** Absent: no link (register values unknown). */
+  linear?: number;
+  /** Bytes to select. */
+  size: number;
+  usesRegisters: boolean;
 }
 
 // ───────────────────────────────── bus & memory ──────────────────────────────

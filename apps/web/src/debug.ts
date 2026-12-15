@@ -1,4 +1,5 @@
 import { useEditorStore } from "@/stores/editorStore";
+import { useLayoutStore } from "@/stores/layoutStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
 
@@ -11,5 +12,6 @@ export function exposeDebugHandle(): void {
     session: useSessionStore,
     project: useProjectStore,
     editor: useEditorStore,
+    layout: useLayoutStore,
   };
 }

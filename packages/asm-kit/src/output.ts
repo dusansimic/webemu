@@ -6,6 +6,8 @@ export interface EmitInfo {
   colFrom: number;
   colTo: number;
   macroStack?: { file: string; line: number }[];
+  /** The emitted bytes are instructions. `segment` is the segment of the row. */
+  code?: { segment?: number };
 }
 
 interface Chunk {
@@ -22,6 +24,7 @@ export class OutputBuilder {
   readonly listing: ListingLine[] = [];
   private lineBytes: number[] = [];
   private lineAddr: number | undefined;
+  private lineCode: { segment?: number } | undefined;
   private lineStart: { file: string; line: number; text: string } | undefined;
 
   /** Start a listing line; `emit` calls until `endLine` are accumulated into it. */
@@ -29,6 +32,7 @@ export class OutputBuilder {
     this.lineStart = { file, line, text };
     this.lineBytes = [];
     this.lineAddr = undefined;
+    this.lineCode = undefined;
   }
 
   /** Finish the listing line. `addrHint` is shown when no bytes were emitted (labels, equates). */
@@ -43,6 +47,7 @@ export class OutputBuilder {
     };
     const addr = this.lineAddr ?? addrHint;
     if (addr !== undefined) l.addr = addr;
+    if (this.lineCode) l.code = this.lineCode;
     this.listing.push(l);
     this.lineStart = undefined;
   }
@@ -64,6 +69,7 @@ export class OutputBuilder {
     for (let i = 0; i < n; i++) c.buf[c.len + i] = (bytes[i] as number) & 0xff;
     c.len += n;
     if (this.lineAddr === undefined) this.lineAddr = addr;
+    if (info.code && this.lineStart && !this.lineCode) this.lineCode = { ...info.code };
     if (this.lineStart)
       for (let i = 0; i < n; i++) this.lineBytes.push((bytes[i] as number) & 0xff);
     const e: SourceMapEntry = {

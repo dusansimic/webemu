@@ -1,9 +1,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { AssembledProgram, DecodedInstr, ListingLine } from "@webemu/emu-core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { InstrBytes } from "@/components/InstrBytes";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
-import { formatAddress } from "@/lib/address";
+import { formatAddress, segmentFor } from "@/lib/address";
 import {
   breakableLine,
   buildLiveRows,
@@ -13,10 +14,12 @@ import {
   windowStart,
 } from "@/lib/disasmView";
 import { useArch } from "@/lib/hooks";
-import { hexByte, resolveAddress } from "@/lib/memoryView";
+import { gatherBytes, READ_AHEAD } from "@/lib/instrExplain";
+import { resolveAddress } from "@/lib/memoryView";
 import { SourceMapIndex } from "@/lib/sourcemap";
 import { cn } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editorStore";
+import { useInstructionStore } from "@/stores/instructionStore";
 import { useProjectStore } from "@/stores/projectStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -191,7 +194,8 @@ function ListingView({
   follow: boolean;
   target: GotoReq | null;
 }) {
-  const { snapshot, cursor, fmt, bpState } = useDisasmContext(program);
+  const { arch, snapshot, cursor, fmt, bpState, regs } = useDisasmContext(program);
+  const canExplain = !!arch?.disassembler.breakdown;
   const rows: ListingLine[] = program.listing;
   const pc = snapshot?.pc;
   const pcRow = useMemo(
@@ -223,6 +227,21 @@ function ListingView({
     if (cursorRow >= 0) setScroll({ index: cursorRow, align: "auto", nonce: ++nonce.current });
   }, [cursorRow]);
 
+  const explainRow = (l: ListingLine, byte: number | undefined) => {
+    if (l.addr === undefined || !l.code) return;
+    const gathered = gatherBytes(program.chunks, l.addr, l.bytes.length + READ_AHEAD);
+    useInstructionStore.getState().open({
+      addr: l.addr,
+      bytes: gathered.length >= l.bytes.length ? gathered : l.bytes,
+      coverLen: l.bytes.length,
+      ...(l.code.segment !== undefined && { segment: l.code.segment }),
+      ...(regs && { regs }),
+      atPc: l.addr === pc,
+      source: { file: l.file, line: l.line },
+      ...(byte !== undefined && { byte }),
+    });
+  };
+
   return (
     <VirtualList
       testId="disasm-listing"
@@ -236,7 +255,14 @@ function ListingView({
             testId="listing-row"
             dataAddr={l.addr}
             addr={l.addr === undefined ? "" : fmt(l.addr)}
-            bytes={Array.from(l.bytes, hexByte).join(" ")}
+            bytes={
+              <InstrBytes
+                bytes={l.bytes}
+                {...(canExplain && l.code && l.addr !== undefined && hasBytes
+                  ? { onExplain: (byte: number | undefined) => explainRow(l, byte) }
+                  : {})}
+              />
+            }
             text={<span className={cn(!hasBytes && "text-muted-foreground")}>{l.text}</span>}
             isPc={i === pcRow}
             isLine={i === cursorRow}
@@ -254,23 +280,17 @@ function ListingView({
   );
 }
 
-function LiveBytes({ instr, program }: { instr: DecodedInstr; program: AssembledProgram }) {
+function LiveBytes({
+  instr,
+  program,
+  onExplain,
+}: {
+  instr: DecodedInstr;
+  program: AssembledProgram;
+  onExplain?: (byte: number | undefined) => void;
+}) {
   const mask = changedByteMask(instr.addr, instr.bytes, program.chunks);
-  return (
-    <>
-      {Array.from(instr.bytes, (b, i) => (
-        <span
-          // biome-ignore lint/suspicious/noArrayIndexKey: bytes of one instruction are positional
-          key={i}
-          data-changed={mask[i] ? "true" : undefined}
-          className={cn(mask[i] && "text-amber-700 dark:text-amber-400")}
-        >
-          {i > 0 ? " " : ""}
-          {hexByte(b)}
-        </span>
-      ))}
-    </>
-  );
+  return <InstrBytes bytes={instr.bytes} changed={mask} {...(onExplain ? { onExplain } : {})} />;
 }
 
 function LiveView({
@@ -283,6 +303,7 @@ function LiveView({
   target: GotoReq | null;
 }) {
   const { snapshot, cursor, index, fmt, bpState } = useDisasmContext(program);
+  const arch = useArch();
   const status = useSessionStore((s) => s.status);
   const disassemble = useSessionStore((s) => s.disassemble);
   const addrs = useMemo(() => codeAddresses(program.sourceMap), [program]);
@@ -299,6 +320,7 @@ function LiveView({
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const pc = snapshot.pc;
+    const segment = arch ? segmentFor(arch, snapshot.regs, "code") : undefined;
     const run = async () => {
       lastFetch.current = Date.now();
       let start: number;
@@ -312,10 +334,10 @@ function LiveView({
       } else {
         start = target?.addr ?? startRef.current ?? pc;
       }
-      let list = await disassemble(start, count);
+      let list = await disassemble(start, count, segment);
       if (follow && !list.some((d) => d.addr === pc)) {
         start = pc;
-        list = await disassemble(pc, count);
+        list = await disassemble(pc, count, segment);
       }
       if (cancelled) return;
       startRef.current = start;
@@ -328,7 +350,7 @@ function LiveView({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [snapshot, status, follow, target, count, addrs, disassemble]);
+  }, [snapshot, status, follow, target, count, addrs, disassemble, arch]);
 
   const rows: LiveRow[] = useMemo(
     () => buildLiveRows(instrs, program.symbols),
@@ -350,6 +372,22 @@ function LiveView({
   const grow = useMemo(() => () => setCount((c) => Math.min(LIVE_COUNT_MAX, c + 128)), []);
 
   if (!snapshot) return <Empty text="Load a program to disassemble memory." />;
+  const explainInstr = (
+    d: DecodedInstr,
+    entry: { file: string; line: number } | undefined,
+    byte: number | undefined,
+  ) => {
+    const segment = arch ? segmentFor(arch, snapshot.regs, "code") : undefined;
+    useInstructionStore.getState().open({
+      addr: d.addr,
+      bytes: d.bytes,
+      ...(segment !== undefined && { segment }),
+      regs: snapshot.regs,
+      atPc: d.addr === snapshot.pc,
+      ...(entry && { source: { file: entry.file, line: entry.line } }),
+      ...(byte !== undefined && { byte }),
+    });
+  };
   return (
     <VirtualList
       testId="disasm-live"
@@ -377,7 +415,15 @@ function LiveView({
             testId="live-row"
             dataAddr={d.addr}
             addr={fmt(d.addr)}
-            bytes={<LiveBytes instr={d} program={program} />}
+            bytes={
+              <LiveBytes
+                instr={d}
+                program={program}
+                {...(arch?.disassembler.breakdown
+                  ? { onExplain: (byte: number | undefined) => explainInstr(d, entry, byte) }
+                  : {})}
+              />
+            }
             text={d.text}
             isPc={d.addr === pc}
             isLine={isLine}

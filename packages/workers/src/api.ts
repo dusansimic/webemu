@@ -76,8 +76,11 @@ export interface EmulatorApi {
   setDeviceInput(deviceId: string, value: number): Promise<void>;
   getSnapshot(): Promise<Snapshot>;
   getViews(): Promise<Record<string, unknown>>;
-  /** Linear disassembly of `count` instructions starting at linear `addr`. */
-  disassemble(addr: number, count: number): Promise<DecodedInstr[]>;
+  /**
+   * Linear disassembly of `count` instructions starting at linear `addr`. `segment` is the
+   * code segment of `addr`; default: the current code segment register of the CPU.
+   */
+  disassemble(addr: number, count: number, segment?: number): Promise<DecodedInstr[]>;
   /** Replace the set of watched memory windows; data is pushed in `memory` events. */
   watchMemory(windows: MemoryWatch[]): Promise<void>;
   /** Register the single event listener (Comlink.proxy'd function when over a worker). */
