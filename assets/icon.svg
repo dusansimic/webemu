@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="webemu">
+<path fill="#8b929d" d="M12 0h8v64h-8ZM28 0h8v64h-8ZM44 0h8v64h-8Z"/>
+<rect y="8" width="64" height="48" rx="6" fill="#eab532"/>
+<path fill="#1b1405" d="M12 16L20 16L20 40L28 40L28 16L36 16L36 40L44 40L44 16L52 16L52 44L48 44L48 48L36 48L36 44L28 44L28 48L16 48L16 44L12 44Z"/>
+</svg>
