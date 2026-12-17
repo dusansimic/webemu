@@ -1,3 +1,5 @@
+![webemu: CPU emulator IDE in your browser. An 8086 chip with a window that shows a paused Hello, World program.](assets/banner.svg)
+
 # webemu
 
 Client-side (no backend) multi-architecture CPU emulator IDE for the browser, emu8086-style:
