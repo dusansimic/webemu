@@ -69,7 +69,9 @@ export const editorInfoField = StateField.define<EditorInfo>({
     return value;
   },
   provide: (f) =>
-    EditorView.decorations.compute([f], (state) => {
+    // Depends on "doc" too: positions built for the old text can lie past the end of the new
+    // text, and CodeMirror then throws a RangeError.
+    EditorView.decorations.compute([f, "doc"], (state) => {
       const info = state.field(f);
       const lines = new Map<number, Decoration>();
       for (const l of info.macroLines) lines.set(l, macroLine);

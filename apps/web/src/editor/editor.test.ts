@@ -1,10 +1,18 @@
 import { getIndentUnit } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
+import { type DecorationSet, EditorView } from "@codemirror/view";
 import { toy8Dialect } from "@webemu/emu-core/testing";
 import { describe, expect, test } from "vitest";
 import { SourceMapIndex } from "@/lib/sourcemap";
 import { buildEditorInfo } from "./CodeEditor";
-import { createCompletionSource, tabSizeCompartment, tabSizeExtension } from "./extensions";
+import {
+  createCompletionSource,
+  EMPTY_INFO,
+  editorInfoField,
+  setEditorInfo,
+  tabSizeCompartment,
+  tabSizeExtension,
+} from "./extensions";
 import { tokenizeLine } from "./syntax";
 
 const desc = toy8Dialect.syntax;
@@ -116,5 +124,23 @@ describe("tab size", () => {
       effects: tabSizeCompartment.reconfigure(tabSizeExtension(4)),
     }).state;
     expect(next.tabSize).toBe(4);
+  });
+});
+
+describe("line highlights", () => {
+  test("stay inside the document when text is deleted", () => {
+    const starts = (state: EditorState) =>
+      state.facet(EditorView.decorations).flatMap((set) => {
+        const out: number[] = [];
+        (set as DecorationSet).between(0, 1e9, (from) => void out.push(from));
+        return out;
+      });
+    let state = EditorState.create({ doc: "one\ntwo\nthree", extensions: editorInfoField });
+    const info = { ...EMPTY_INFO, current: 3, macroLines: new Set([2]) };
+    state = state.update({ effects: setEditorInfo.of(info) }).state;
+    expect(starts(state)).toEqual([4, 8]);
+    // one line is left
+    state = state.update({ changes: { from: 1, to: 9 } }).state;
+    expect(starts(state)).toEqual([]);
   });
 });
