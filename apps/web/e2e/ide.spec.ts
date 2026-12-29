@@ -218,3 +218,21 @@ test.describe("mobile", () => {
     await shot(page, "g-mobile");
   });
 });
+
+test("deleting all code while a program is loaded keeps the IDE open", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await openSample(page, "hello");
+  await page.keyboard.press("F5");
+  await expect(status(page)).toContainText("paused");
+  await expect(page.locator(".cm-current-instr")).toBeVisible();
+  const content = page.locator(".cm-content");
+  await content.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await expect(content).toHaveText("");
+  await page.keyboard.type("nop");
+  await expect(content).toHaveText("nop");
+  await expect(status(page)).toBeVisible();
+  expect(errors).toEqual([]);
+});
